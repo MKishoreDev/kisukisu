@@ -250,9 +250,13 @@ class ScriptManager:
             self.last_error = "The file is empty."
             return None
 
+        # Prefer the document's own "# Title" line; fall back to the file name.
+        heading = next((ln.strip()[2:].strip() for ln in raw.splitlines()[:15]
+                        if ln.strip().startswith("# ") and len(ln.strip()) > 2), "")
         script = {
             "id": self._new_id(),
-            "title": path.stem.replace("_", " ").replace("-", " ").strip().title() or "Imported Script",
+            "title": (heading[:80] or path.stem.replace("_", " ").replace("-", " ").strip().title()
+                      or "Imported Script"),
             "description": f"Imported from {path.name}",
             "raw_content": raw,
             "tags": ["Imported"],

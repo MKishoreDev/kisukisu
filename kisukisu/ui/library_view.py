@@ -37,7 +37,7 @@ NAV_ITEMS = [
     ("appearance", "◐", "Appearance"),
     ("settings",   "⚙", "Settings"),
     ("trash",      "⌫", "Recently deleted"),
-    ("guide",      "◈", "Screen-share guide"),
+    ("guide",      "◈", "Meeting guide"),
     ("about",      "ⓘ", "About"),
 ]
 
@@ -206,19 +206,35 @@ class LibraryWindow(ctk.CTk):
         bottom = ctk.CTkFrame(self.sidebar, fg_color="transparent")
         bottom.grid(row=21, column=0, padx=10 if collapsed else 12, pady=14, sticky="ew")
         if collapsed:
+            t_btn = ctk.CTkButton(bottom, text="◐", width=44, height=34, corner_radius=10, fg_color="transparent",
+                                  hover_color=th.hover_bg, text_color=th.accent_light, font=ui_font(15, "bold"),
+                                  command=self._quick_toggle_theme)
+            t_btn.pack(pady=(0, 4))
+            Tooltip(t_btn, "Switch light / dark theme", th)
             b = ctk.CTkButton(bottom, text="»", width=44, height=34, corner_radius=10, fg_color=th.pill_bg,
                               hover_color=th.pill_hover, text_color=th.text_sub, font=ui_font(14, "bold"),
                               command=self._toggle_sidebar)
             b.pack()
             Tooltip(b, "Expand sidebar", th)
         else:
-            ctk.CTkButton(bottom, text="GitHub  ↗", height=34, corner_radius=17, fg_color=th.card_bg,
+            mode_lbl = "◐ Switch to Paper Light" if th.dark else "◐ Switch to Midnight"
+            ctk.CTkButton(bottom, text=mode_lbl, height=32, corner_radius=10, fg_color=th.pill_bg,
+                          hover_color=th.pill_hover, text_color=th.text_main,
+                          font=ui_font(11, "bold"), command=self._quick_toggle_theme).pack(fill="x", pady=(0, 6))
+            links = ctk.CTkFrame(bottom, fg_color="transparent")
+            links.pack(fill="x")
+            links.grid_columnconfigure((0, 1), weight=1)
+            ctk.CTkButton(links, text="Site ↗", height=32, corner_radius=16, fg_color=th.card_bg,
                           hover_color=th.pill_hover, text_color=th.accent_light, border_width=1,
-                          border_color=th.border, font=ui_font(12, "bold"),
-                          command=self._open_github).pack(fill="x")
+                          border_color=th.border, font=ui_font(11, "bold"),
+                          command=lambda: webbrowser.open("https://kisukisu.pages.dev")).grid(row=0, column=0, sticky="ew", padx=(0, 3))
+            ctk.CTkButton(links, text="GitHub ↗", height=32, corner_radius=16, fg_color=th.card_bg,
+                          hover_color=th.pill_hover, text_color=th.accent_light, border_width=1,
+                          border_color=th.border, font=ui_font(11, "bold"),
+                          command=self._open_github).grid(row=0, column=1, sticky="ew", padx=(3, 0))
             foot = ctk.CTkFrame(bottom, fg_color="transparent")
             foot.pack(fill="x", pady=(10, 0))
-            ctk.CTkLabel(foot, text=f"v{__version__} · Local-first & private", font=ui_font(10),
+            ctk.CTkLabel(foot, text=f"v{__version__} · Local-first", font=ui_font(10),
                          text_color=th.text_muted).pack(side="left", padx=4)
             c = ctk.CTkButton(foot, text="«", width=28, height=24, corner_radius=8, fg_color="transparent",
                               hover_color=th.hover_bg, text_color=th.text_muted, font=ui_font(12, "bold"),
@@ -226,6 +242,9 @@ class LibraryWindow(ctk.CTk):
             c.pack(side="right")
             Tooltip(c, "Collapse sidebar", th)
         self._update_nav_selection(self._current_view)
+
+    def _quick_toggle_theme(self):
+        self.apply_theme("paper" if self.theme.dark else "midnight")
 
     def _toggle_sidebar(self):
         config.set("sidebar_collapsed", not bool(config.get("sidebar_collapsed")))
@@ -473,6 +492,8 @@ class LibraryWindow(ctk.CTk):
                 pass
             self.view = None
         for w in list(self.winfo_children()):
+            if isinstance(w, tk.Toplevel):        # keep an open reader / dialogs alive
+                continue
             try:
                 w.destroy()
             except Exception:

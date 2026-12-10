@@ -27,6 +27,8 @@ DEFAULT_SHORTCUTS = {
     "sections_menu":     "s",
     "reset_timer":       "r",
     "close_reader":      "Control-w",
+    "privacy_curtain":   "h",
+    "shortcut_help":     "question",
 }
 
 LABELS = {
@@ -50,6 +52,8 @@ LABELS = {
     "sections_menu":     "Section list",
     "reset_timer":       "Reset timer",
     "close_reader":      "Close reader",
+    "privacy_curtain":   "Privacy curtain (hide the text instantly)",
+    "shortcut_help":     "Show all shortcuts",
 }
 
 # Extra keys that always trigger the same action (numpad / shifted variants).
@@ -68,7 +72,7 @@ _PRETTY = {
     "space": "Space", "Right": "→", "Left": "←", "Up": "↑", "Down": "↓",
     "Next": "Page Down", "Prior": "Page Up", "equal": "=", "minus": "−",
     "plus": "+", "bracketleft": "[", "bracketright": "]", "Escape": "Esc",
-    "Return": "Enter", "BackSpace": "Backspace",
+    "Return": "Enter", "BackSpace": "Backspace", "question": "?",
 }
 
 

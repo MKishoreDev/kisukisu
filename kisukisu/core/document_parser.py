@@ -61,6 +61,13 @@ def format_minutes(minutes: float) -> str:
     return f"{int(round(minutes))} min"
 
 
+def approx_minutes(minutes: float) -> str:
+    """Human estimate: 'under 1 min' / '~4 min' (never the odd '~< 1 min')."""
+    if minutes < 1:
+        return "under 1 min"
+    return f"~{int(round(minutes))} min"
+
+
 class DocumentParser:
     # ── parsing ──────────────────────────────────────────────────
     @staticmethod
@@ -84,7 +91,9 @@ class DocumentParser:
 
         sections = []
         # Anything written before the first heading becomes an intro section.
-        preamble = raw_text[:matches[0].start()].strip()
+        preamble = raw_text[:matches[0].start()]
+        # the document title ("# Title") and a "Tags:" line are metadata, not something to read aloud
+        preamble = re.sub(r"(?m)^[ \t]*#[ \t]+[^\n]*$|^[ \t]*Tags:[^\n]*$", "", preamble).strip()
         if preamble:
             sections.append(DocumentParser._extract_section_data(preamble, 1, "Introduction"))
 
@@ -119,6 +128,7 @@ class DocumentParser:
         body = _CUE_LINE_RE.sub("", body)
         body = _RULE_RE.sub("", body)
         body = clean_inline(body)
+        body = re.sub(r"(?m)^[ \t]*[-*+][ \t]+", "• ", body)         # Markdown bullets read as bullets
         body = re.sub(r"\n{3,}", "\n\n", body).strip()
 
         return {

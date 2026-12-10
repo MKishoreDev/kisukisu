@@ -22,10 +22,11 @@ import tkinter.font as tkfont
 import customtkinter as ctk
 
 from ..core.config import config
-from ..core.shortcuts import DEFAULT_SHORTCUTS, ALIASES, tk_sequences, pretty
+from ..core.shortcuts import DEFAULT_SHORTCUTS, ALIASES, LABELS, tk_sequences, pretty
 from ..core.geometry import parse_geometry, format_geometry, clamp_rect, pick_monitor
 from ..core.monitor_manager import MonitorManager
-from ..core.document_parser import DocumentParser, format_cue, format_minutes
+from ..core.meeting import talk_pace
+from ..core.document_parser import DocumentParser, format_cue, format_minutes, approx_minutes
 from ..utils import win_stealth as ws
 from ..utils.resource_path import resource_path
 from .themes import get_theme, Theme, mix
@@ -72,6 +73,8 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         self.words_after = []
         self._bound = []
         self._panel = None
+        self._curtain = None
+        self._help = None
         self._last_status = {}
         self.monitors = MonitorManager.get_monitors(self)
         self.pinned = bool(config.get("always_on_top", True))
@@ -313,7 +316,7 @@ class PresenterReaderWindow(ctk.CTkToplevel):
 
         # left: navigation
         nav = ctk.CTkFrame(self.toolbar, fg_color="transparent")
-        nav.grid(row=0, column=0, padx=(12, 6), pady=10, sticky="w")
+        nav.grid(row=0, column=0, padx=(12, 6), sticky="w")
         self.btn_prev = make_icon_button(nav, "‹", self.prev_section, th, 36, self._tip("prev_section", "Previous section"))
         self.btn_prev.configure(font=ui_font(18, "bold"))
         self.btn_prev.pack(side="left", padx=2)
@@ -325,14 +328,15 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         self.btn_next.pack(side="left", padx=2)
 
         # middle: speed + font
-        mid = ctk.CTkFrame(self.toolbar, fg_color="transparent")
-        mid.grid(row=0, column=1, sticky="ns")
+        mid = ctk.CTkFrame(self.toolbar, fg_color="transparent", width=1, height=1)
+        mid.grid(row=0, column=1, sticky="nsew")      # must stretch, or the centred group is clipped
         self.mid = ctk.CTkFrame(mid, fg_color="transparent")
         self.mid.place(relx=0.5, rely=0.5, anchor="center")
         self.g_speed = ctk.CTkFrame(self.mid, fg_color="transparent")
         self.g_speed.grid(row=0, column=0, padx=8)
         make_icon_button(self.g_speed, "−", self.speed_down, th, 30, self._tip("speed_down", "Slower")).pack(side="left", padx=2)
-        self.lbl_speed = ctk.CTkLabel(self.g_speed, text="", font=ui_font(11, "bold"), text_color=th.text_sub, width=64)
+        self.lbl_speed = ctk.CTkLabel(self.g_speed, text="", font=ui_font(11, "bold"), text_color=th.text_sub, width=96)
+        Tooltip(self.lbl_speed, "Speaking speed in words per minute — most people speak 130–160", th)
         self.lbl_speed.pack(side="left")
         make_icon_button(self.g_speed, "+", self.speed_up, th, 30, self._tip("speed_up", "Faster")).pack(side="left", padx=2)
         self.g_font = ctk.CTkFrame(self.mid, fg_color="transparent")
@@ -342,7 +346,7 @@ class PresenterReaderWindow(ctk.CTkToplevel):
 
         # right: view controls
         right = ctk.CTkFrame(self.toolbar, fg_color="transparent")
-        right.grid(row=0, column=2, padx=(6, 12), pady=10, sticky="e")
+        right.grid(row=0, column=2, padx=(6, 12), sticky="e")
         self.btn_sections = make_icon_button(right, "☰", self.show_sections_menu, th, 36, self._tip("sections_menu", "Jump to section"))
         self.btn_pin = make_pill_button(right, "Pin", self.toggle_pin, th, width=48, height=34,
                                         tooltip=self._tip("toggle_pin", "Keep above other windows"))
@@ -350,8 +354,11 @@ class PresenterReaderWindow(ctk.CTkToplevel):
                                          tooltip=self._tip("toggle_compact", "Compact strip mode"))
         self.btn_full = make_pill_button(right, "Full", self.toggle_fullscreen, th, width=48, height=34,
                                          tooltip=self._tip("toggle_fullscreen", "Fullscreen"))
-        self.btn_gear = make_icon_button(right, "⚙", self.open_settings, th, 36, "Reader settings")
-        self._right_items = [self.btn_sections, self.btn_pin, self.btn_mini, self.btn_full, self.btn_gear]
+        self.btn_hide = make_icon_button(right, "◑", self.toggle_curtain, th, 36,
+                                         self._tip("privacy_curtain", "Privacy curtain — hide the text instantly"))
+        self.btn_gear = make_icon_button(right, "⚙", self.open_settings, th, 36,
+                                         f"Reader settings  ·  all shortcuts: {pretty(self._sc().get('shortcut_help', 'question'))}")
+        self._right_items = [self.btn_sections, self.btn_hide, self.btn_pin, self.btn_mini, self.btn_full, self.btn_gear]
         for i, b in enumerate(self._right_items):
             b.grid(row=0, column=i, padx=2)
         self._refresh_toolbar_state()
@@ -361,7 +368,8 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         set_active(self.btn_mini, self.theme, self.mode == "compact")
         set_active(self.btn_full, self.theme, self.mode == "full")
         self.btn_play.configure(text="❚❚" if self.playing else "▶")
-        self.lbl_speed.configure(text=f"Speed {config.get('auto_scroll_speed', 4)}")
+        wpm = f" · {self._wpm()}" if config.get("speed_mode", "wpm") == "wpm" else ""
+        self.lbl_speed.configure(text=f"Speed {config.get('auto_scroll_speed', 4)}{wpm}")
 
     # ═════════════════════════ rendering ═════════════════════════
     def _render_content(self):
@@ -415,6 +423,8 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         t.insert("end", "\n", "pad_bottom")
         t.configure(state="disabled")
 
+        self._para_words = para_words
+        self._ppw = None
         total, acc = sum(para_words), 0
         self.words_after = []
         for w in para_words:
@@ -505,9 +515,22 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         left = ""
         if self.cur_para >= 0 and self.cur_para < len(self.words_after):
             mins = self.words_after[self.cur_para] / max(1, config.get("reading_wpm", 150))
-            left = f"   ·   ~{format_minutes(mins)} left"
-        txt = f"{mm:02d}:{ss:02d}{left}" if self.winfo_width() >= 560 else f"{mm:02d}:{ss:02d}"
+            left = f"   ·   {approx_minutes(mins)} left"
+        target = int(config.get("target_minutes", 0) or 0)
+        clock = f"{mm:02d}:{ss:02d}" + (f" / {target}:00" if target else "")
+        pace, level = talk_pace(elapsed, target, self._progress()) if self._t_start else (None, None)
+        if pace:
+            left = f"   ·   {pace}"
+        txt = f"{clock}{left}" if self.winfo_width() >= 560 * self._scale() else clock
         self._set_text(self.lbl_timer, "timer", txt)
+        th = self.theme
+        color = {"warn": th.warning, "over": th.error}.get(level, th.text_sub)
+        if self._last_status.get("timer_color") != color:
+            self._last_status["timer_color"] = color
+            try:
+                self.lbl_timer.configure(text_color=color)
+            except Exception:
+                pass
 
     def _clock_tick(self):
         self._clock_job = None
@@ -535,15 +558,39 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         return "break"
 
     # ═════════════════════════ playback ══════════════════════════
+    def _wpm(self) -> int:
+        """Speed level 1–10 as a speaking speed: 80 … 260 words per minute (level 4 = 140)."""
+        return 60 + 20 * int(config.get("auto_scroll_speed", 4))
+
+    def _px_per_word(self) -> float:
+        cache = getattr(self, "_ppw", None)
+        if cache:
+            return cache
+        try:
+            content = self.txt.count("1.0", "end", "ypixels")[0]
+            pads = self.txt.winfo_height()            # top + bottom padding ≈ one viewport
+            words = max(1, sum(self._para_words))
+            self._ppw = max(0.5, (content - pads) / words)
+        except Exception:
+            self._ppw = self._line_px() / 7.0
+        return self._ppw
+
     def _px_per_sec(self) -> float:
+        """Pixel speed. In 'wpm' mode the text passes the reading line at a real speaking pace,
+        whatever the font size or window width — the usual teleprompter mistake is scrolling too fast."""
+        if config.get("speed_mode", "wpm") == "wpm":
+            return self._wpm() / 60.0 * self._px_per_word()
         level = int(config.get("auto_scroll_speed", 4))
-        return 0.2 + level * 0.25
+        return (0.2 + level * 0.25) * self._line_px()
 
     def toggle_play(self):
         self.pause() if self.playing else self.play()
         return "break"
 
     def play(self):
+        n = int(config.get("countdown_seconds", 0) or 0)
+        if n and not getattr(self, "_counting", False) and self._t_start is None:
+            return self._countdown(n)
         lo, hi = self.txt.yview()
         if hi >= 0.999 and lo > 0:
             self.txt.yview_moveto(0)
@@ -557,7 +604,41 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         if self._job is None:
             self._tick()
 
+    def _countdown(self, n: int):
+        """3-2-1 before the first scroll, so you can look up at the camera first."""
+        th = self.theme
+        self._counting = True
+        cover = tk.Frame(self.body, bg=th.reader_bg)           # a clean stage while counting
+        cover.place(relx=0, rely=0, relwidth=1, relheight=1)
+        lbl = tk.Label(cover, text="", bg=th.reader_bg, fg=th.accent, font=(resolve_font(), 72, "bold"))
+        lbl.place(relx=0.5, rely=0.45, anchor="center")
+        tk.Label(cover, text="Look up at your camera", bg=th.reader_bg, fg=th.text_muted,
+                 font=(resolve_font(), 12)).place(relx=0.5, rely=0.66, anchor="center")
+
+        def step(k):
+            if not self._alive():
+                return
+            if k == 0 or not getattr(self, "_counting", False):
+                cover.destroy()
+                was = self._counting
+                self._counting = False
+                if was and k == 0:
+                    self._t_start = None
+                    config_n = config.get("countdown_seconds", 0)
+                    config.set("countdown_seconds", 0, save=False)   # play() without recursing
+                    try:
+                        self.play()
+                    finally:
+                        config.set("countdown_seconds", config_n, save=False)
+                return
+            lbl.configure(text=str(k))
+            self.after(1000, lambda: step(k - 1))
+        step(n)
+        return "break"
+
     def pause(self):
+        if getattr(self, "_counting", False):
+            self._counting = False
         self.playing = False
         if self._job is not None:
             try:
@@ -578,7 +659,7 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         n = int(self._acc)
         if n >= 1:
             self._acc -= n
-            self.txt.yview_scroll(n, "units")
+            self.txt.yview_scroll(n, "pixels")
         if self.txt.yview()[1] >= 0.9995:
             self.pause()
             self.toast.show("End of script", "success", 2200)
@@ -596,7 +677,8 @@ class PresenterReaderWindow(ctk.CTkToplevel):
     def _set_speed(self, v):
         v = config.set("auto_scroll_speed", v)
         self._refresh_toolbar_state()
-        self.toast.show(f"Speed {v}", "info", 900)
+        extra = f" · {self._wpm()} words/min" if config.get("speed_mode", "wpm") == "wpm" else ""
+        self.toast.show(f"Speed {v}{extra}", "info", 1100)
 
     # ═════════════════════════ navigation ════════════════════════
     def _goto_section(self, i: int):
@@ -605,7 +687,7 @@ class PresenterReaderWindow(ctk.CTkToplevel):
             self.txt.yview(f"sec{i}")
             offset = int(self.txt.winfo_height() * float(config.get("ruler_position", 0.38))) - self._line_px()
             if offset > 0:
-                self.txt.yview_scroll(-offset, "units")
+                self.txt.yview_scroll(-offset, "pixels")     # was "units" (= lines): jumped far back
         except Exception:
             pass
 
@@ -629,10 +711,19 @@ class PresenterReaderWindow(ctk.CTkToplevel):
             mark = "●  " if i == self.cur_sec else "     "
             label = f"{mark}{i + 1}.  {(s.get('title') or 'Section ' + str(i + 1))[:60]}"
             menu.add_command(label=label, command=lambda k=i: self._goto_section(k))
+        sm = getattr(self.parent_app, "script_manager", None)
+        others = [s for s in (sm.list_scripts() if sm else []) if s.get("id") != self.script_data.get("id")][:8]
+        if others:
+            sub = style_menu(tk.Menu(menu, tearoff=0), self.theme)
+            for s in others:
+                sub.add_command(label=str(s.get("title", "Untitled"))[:60],
+                                command=lambda sc=s: self.after(10, lambda: self.parent_app.launch_presenter(sc)))
+            menu.add_separator()
+            menu.add_cascade(label="Switch to another script", menu=sub)
         try:
             x = self.btn_sections.winfo_rootx()
             y = self.btn_sections.winfo_rooty() - 6
-            menu.tk_popup(x, max(0, y - 22 * len(self.sections)))
+            menu.tk_popup(x, max(0, y - 22 * (len(self.sections) + (2 if others else 0))))
         finally:
             menu.grab_release()
         return "break"
@@ -688,6 +779,7 @@ class PresenterReaderWindow(ctk.CTkToplevel):
             anchor = "1.0"
         self._update_fonts()
         self._configure_tags()
+        self._ppw = None
         if rerender:
             self._render_content()
         self._update_padding()
@@ -761,7 +853,7 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         compact = self.mode == "compact"
         if compact:
             self.header.grid_remove()
-            self.toolbar.configure(height=48)
+            self.toolbar.configure(height=52)
         else:
             self.header.grid()
             self.toolbar.configure(height=56)
@@ -797,6 +889,8 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         return "break"
 
     def _on_escape(self, _e=None):
+        if self._help is not None:
+            return self.toggle_help()
         if self.mode == "full":
             self.toggle_fullscreen()
         elif self.mode == "compact":
@@ -817,6 +911,7 @@ class PresenterReaderWindow(ctk.CTkToplevel):
 
     def _after_resize(self):
         self._cfg_job = None
+        self._ppw = None
         if not self._alive():
             return
         self._relayout()
@@ -824,26 +919,39 @@ class PresenterReaderWindow(ctk.CTkToplevel):
         self._update_padding()
 
     def _relayout(self):
-        """Responsive toolbar: low-priority controls fold away as the window narrows."""
+        """Responsive toolbar: low-priority controls fold away until everything fits.
+
+        Widths are *measured* (winfo_reqwidth), so this works at any DPI / scaling
+        factor and with any font, instead of relying on fixed pixel breakpoints.
+        """
         try:
-            w = self.winfo_width()
+            self.update_idletasks()
+            w = self.toolbar.winfo_width() or self.winfo_width()
         except Exception:
             return
         if w <= 1:
             return
         compact = self.mode == "compact"
+        # (widget, show-at-all) in the order they are given up when space runs out
+        fold = [(self.btn_full, not compact), (self.g_font, True), (self.btn_pin, True),
+                (self.g_speed, True), (self.btn_sections, True), (self.btn_hide, True)]
+        for widget, allowed in fold:
+            (widget.grid if allowed else widget.grid_remove)()
 
-        def show(widget, cond):
-            (widget.grid if cond else widget.grid_remove)()
+        def needed() -> int:
+            self.update_idletasks()
+            nav = self.btn_prev.master.winfo_reqwidth()
+            mid = self.mid.winfo_reqwidth()
+            right = self.btn_gear.master.winfo_reqwidth()
+            return nav + mid + right + int(48 * self._scale())
 
-        show(self.g_speed, w >= 520)
-        show(self.g_font, w >= 640)
-        show(self.btn_sections, w >= 420)
-        show(self.btn_pin, w >= 380)
-        show(self.btn_full, w >= 470 and not compact)
+        for widget, _allowed in fold:
+            if needed() <= w:
+                break
+            widget.grid_remove()
         # title in header: shorten to what fits
         title = self.script_data.get("title", "Script")
-        max_chars = max(8, int((w - 260) / 8)) if w < 900 else 120
+        max_chars = max(8, int((w / self._scale() - 260) / 8)) if w / self._scale() < 900 else 120
         self._set_text(self.lbl_title, "title", title if len(title) <= max_chars else title[:max_chars - 1] + "…")
         self._update_clock()
 
@@ -926,7 +1034,11 @@ class PresenterReaderWindow(ctk.CTkToplevel):
             "toggle_compact": self.toggle_compact, "toggle_fullscreen": self.toggle_fullscreen,
             "sections_menu": self.show_sections_menu, "reset_timer": lambda: self.reset_timer() or "break",
             "close_reader": lambda: self._on_close() or "break",
+            "privacy_curtain": self.toggle_curtain, "shortcut_help": self.toggle_help,
         }
+        if config.get("clicker_mode", True):
+            # presentation remotes send Page Up / Page Down: one click = one section
+            actions["page_down"], actions["page_up"] = self.next_section, self.prev_section
         sc = self._sc()
         for action, handler in actions.items():
             keys = [sc.get(action)] + list(ALIASES.get(action, ()))
@@ -939,6 +1051,71 @@ class PresenterReaderWindow(ctk.CTkToplevel):
                         self._bound.append(seq)
                     except tk.TclError:
                         pass
+
+    # ═════════════════════════ privacy curtain ═══════════════════
+    def toggle_curtain(self):
+        """Instantly cover the text (someone walked up, or you shared the wrong thing)."""
+        if self._curtain is not None:
+            try:
+                self._curtain.destroy()
+            except Exception:
+                pass
+            self._curtain = None
+            set_active(self.btn_hide, self.theme, False)
+            return "break"
+        self.pause()
+        th = self.theme
+        key = pretty(self._sc().get("privacy_curtain", "h"))
+        c = tk.Frame(self.body, bg=th.reader_bg, cursor="hand2")
+        c.place(relx=0, rely=0, relwidth=1, relheight=1)
+        inner = tk.Frame(c, bg=th.reader_bg)
+        inner.place(relx=0.5, rely=0.5, anchor="center")
+        tk.Label(inner, text="Text hidden", bg=th.reader_bg, fg=th.text_sub,
+                 font=(resolve_font(), 13, "bold")).pack()
+        tk.Label(inner, text=f"Press {key} or click to show it again", bg=th.reader_bg,
+                 fg=th.text_muted, font=(resolve_font(), 11)).pack(pady=(4, 0))
+        for w in (c, inner, *inner.winfo_children()):
+            w.bind("<Button-1>", lambda e: self.toggle_curtain())
+        self._curtain = c
+        set_active(self.btn_hide, self.theme, True)
+        return "break"
+
+    # ═════════════════════════ shortcut sheet ════════════════════
+    def toggle_help(self):
+        if self._help is not None:
+            try:
+                self._help.destroy()
+            except Exception:
+                pass
+            self._help = None
+            return "break"
+        th = self.theme
+        sc = self._sc()
+        box = ctk.CTkFrame(self.body, fg_color=th.card_bg, corner_radius=14, border_width=1,
+                           border_color=th.border)
+        box.place(relx=0.5, rely=0.5, anchor="center")
+        head = ctk.CTkFrame(box, fg_color="transparent")
+        head.pack(fill="x", padx=18, pady=(14, 6))
+        ctk.CTkLabel(head, text="Keyboard shortcuts", font=ui_font(14, "bold"),
+                     text_color=th.text_main).pack(side="left")
+        ctk.CTkLabel(head, text="Esc or ? to close", font=ui_font(12),
+                     text_color=th.text_muted).pack(side="right", padx=(16, 0))
+        grid = ctk.CTkFrame(box, fg_color="transparent")
+        grid.pack(padx=18, pady=(0, 14))
+        items = [(a, l) for a, l in LABELS.items() if sc.get(a)]
+        if config.get("clicker_mode", True):
+            items = [(a, ("Next section (clicker)" if a == "page_down" else
+                          "Previous section (clicker)" if a == "page_up" else l)) for a, l in items]
+        half = (len(items) + 1) // 2
+        for i, (action, label) in enumerate(items):
+            col, row = (i // half) * 2, i % half
+            ctk.CTkLabel(grid, text=pretty(sc[action]), font=ui_font(12, "bold"), text_color=th.accent_light,
+                         width=84, anchor="e").grid(row=row, column=col, sticky="e", padx=(0 if col == 0 else 18, 10), pady=1)
+            ctk.CTkLabel(grid, text=label.split(" (")[0] if "curtain" in action else label, font=ui_font(12),
+                         text_color=th.text_sub, anchor="w").grid(row=row, column=col + 1, sticky="w", pady=1)
+        box.lift()
+        self._help = box
+        return "break"
 
     # ═════════════════════════ settings panel ════════════════════
     def open_settings(self):
@@ -1039,7 +1216,7 @@ class ReaderSettingsPanel(ctk.CTkToplevel):
         self._refs = []          # keep control objects (and their Tk variables) alive
 
         def header(text):
-            ctk.CTkLabel(scroll, text=text.upper(), font=ui_font(10, "bold"), text_color=th.text_muted,
+            ctk.CTkLabel(scroll, text=text, font=ui_font(13, "bold"), text_color=th.text_main,
                          anchor="w").grid(row=self._row, column=0, sticky="w", padx=12, pady=(14, 2))
             self._row += 1
 
@@ -1058,6 +1235,13 @@ class ReaderSettingsPanel(ctk.CTkToplevel):
                               on_change=live, on_release=lambda v: config.save()))
 
         def toggle(key, title, desc="", rerender=False, extra=None):
+            if key == "speed_mode_wpm":                       # stored as a choice, shown as a switch
+                def cb(v):
+                    config.set("speed_mode", "wpm" if v else "lines")
+                    reader._refresh_toolbar_state()
+                add(SwitchRow(scroll, th, title, desc, config.get("speed_mode", "wpm") == "wpm", cb))
+                return
+
             def cb(v):
                 config.set(key, v)
                 if extra:
@@ -1066,7 +1250,12 @@ class ReaderSettingsPanel(ctk.CTkToplevel):
             add(SwitchRow(scroll, th, title, desc, config.get(key), cb))
 
         header("Reading")
-        slider("auto_scroll_speed", "Auto-scroll speed", 1, 10, lambda v: f"{int(v)}", steps=9)
+        slider("auto_scroll_speed", "Auto-scroll speed", 1, 10,
+               lambda v: f"{int(v)} · {60 + 20 * int(v)} wpm" if config.get("speed_mode", "wpm") == "wpm" else f"{int(v)}", steps=9)
+        toggle("speed_mode_wpm", "Speed follows speaking pace",
+               "Speed = words per minute, so the text never runs ahead of you. Off: classic lines per second.")
+        slider("countdown_seconds", "Countdown before scrolling", 0, 5,
+               lambda v: "off" if int(v) == 0 else f"{int(v)} s", steps=5)
         slider("font_size", "Text size", 12, 72, lambda v: f"{int(v)} pt", steps=60)
         slider("line_spacing", "Line spacing", 0, 30, lambda v: f"{int(v)} px", steps=30)
         slider("paragraph_gap", "Paragraph gap", 0, 60, lambda v: f"{int(v)} px", steps=60)
@@ -1078,6 +1267,10 @@ class ReaderSettingsPanel(ctk.CTkToplevel):
         toggle("show_onscreen_ref", "On-screen references", "Show “On screen:” notes from your script.", rerender=True)
         toggle("pause_between_sections", "Pause at each section", "Auto-scroll stops when a new section starts — ideal for slide changes.")
         toggle("show_timer", "Show timer", "Elapsed time and estimated time left.")
+        slider("target_minutes", "Talk length target", 0, 90,
+               lambda v: "off" if int(v) == 0 else f"{int(v)} min", steps=90)
+        toggle("clicker_mode", "Clicker mode", "Page Up / Page Down — what presentation remotes send — jump to the previous / next section.",
+               extra=lambda v: reader.rebind_keys())
         add(self._align_row(scroll))
 
         header("Window")
@@ -1099,10 +1292,61 @@ class ReaderSettingsPanel(ctk.CTkToplevel):
                                   command=lambda v: reader.move_to_monitor(labels.index(v)))
             om.pack(anchor="w", pady=(4, 0))
             add(row)
+        header("Presets")
+        add(self._presets_row(scroll))
+
         btns = ctk.CTkFrame(scroll, fg_color="transparent")
         make_pill_button(btns, "Reset window size", reader.reset_window_size, th, width=150, height=32).pack(side="left", padx=(0, 8))
         make_pill_button(btns, "Done", reader._close_panel, th, primary=True, width=80, height=32).pack(side="left")
         add(btns)
+
+    PRESET_KEYS = ("font_size", "font_weight", "font_family", "line_spacing", "paragraph_gap", "text_align",
+                   "reader_padding", "opacity", "auto_scroll_speed", "speed_mode", "focus_mode", "show_ruler",
+                   "ruler_position", "show_cues", "show_onscreen_ref", "show_timer", "pause_between_sections",
+                   "target_minutes", "clicker_mode", "countdown_seconds", "always_on_top")
+
+    def _presets_row(self, parent):
+        """Save the current look & behaviour under a name (e.g. Workshop, Interview) and switch in one click."""
+        th = self.theme
+        row = ctk.CTkFrame(parent, fg_color="transparent")
+        ctk.CTkLabel(row, text="Save this setup for a kind of talk — workshop, interview, recording — and switch back any time.",
+                     font=ui_font(12), text_color=th.text_sub, wraplength=290, justify="left").pack(anchor="w")
+        presets = dict(config.get("reader_presets") or {})
+        line = ctk.CTkFrame(row, fg_color="transparent")
+        line.pack(anchor="w", pady=(6, 0), fill="x")
+        names = list(presets) or ["(none yet)"]
+        om = make_option_menu(line, th, names, value=names[0], width=170)
+        om.pack(side="left")
+
+        def apply():
+            p = (config.get("reader_presets") or {}).get(om.get())
+            if not p:
+                return
+            for k, v in p.items():
+                if k in self.PRESET_KEYS:
+                    config.set(k, v, save=False)
+            config.save()
+            self.reader.set_pinned(bool(config.get("always_on_top", True)))
+            self.reader.rebind_keys()
+            self.reader.apply_settings(rerender=True)
+            self.reader.toast.show(f"Preset “{om.get()}” applied", "success", 1500)
+
+        def save():
+            from tkinter import simpledialog
+            name = simpledialog.askstring("Save preset", "Name this setup (e.g. Workshop, Interview):", parent=self)
+            if not name or not name.strip():
+                return
+            name = name.strip()[:30]
+            all_p = dict(config.get("reader_presets") or {})
+            all_p[name] = {k: config.get(k) for k in self.PRESET_KEYS}
+            config.set("reader_presets", all_p)
+            om.configure(values=list(all_p))
+            om.set(name)
+            self.reader.toast.show(f"Saved preset “{name}”", "success", 1500)
+
+        make_pill_button(line, "Apply", apply, th, width=64, height=32).pack(side="left", padx=(6, 0))
+        make_pill_button(row, "Save current as preset…", save, th, width=200, height=32).pack(anchor="w", pady=(8, 0))
+        return row
 
     def _align_row(self, parent):
         th = self.theme

@@ -12,7 +12,7 @@ from ..components import (
     make_search_entry,
 )
 from ...core.config import config
-from ...core.document_parser import estimate_minutes, format_minutes
+from ...core.document_parser import estimate_minutes, format_minutes, approx_minutes
 
 SORTS = {"Recently edited": "recent", "Title A–Z": "title", "Longest first": "longest"}
 
@@ -32,7 +32,6 @@ class HomeView(ScrollPage):
     def __init__(self, parent, app):
         super().__init__(parent, app)
         self.state = app.home_state
-        self.search_var = tk.StringVar(value=self.state["q"])
         self._search_job = None
         self._build_header()
         self._build_continue()
@@ -116,9 +115,11 @@ class HomeView(ScrollPage):
         bar = ctk.CTkFrame(self.content, fg_color="transparent")
         bar.pack(fill="x", pady=(18, 6))
         bar.grid_columnconfigure(0, weight=1)
-        self.search = make_search_entry(bar, th, "Search titles, notes and tags…  (Ctrl+F)", textvariable=self.search_var)
+        self.search = make_search_entry(bar, th, "Search titles, notes and tags…  (Ctrl+F)")
+        if self.state["q"]:
+            self.search.insert(0, self.state["q"])
         self.search.grid(row=0, column=0, sticky="ew")
-        self.search_var.trace_add("write", self._on_search)
+        self.search.bind("<KeyRelease>", self._on_search, add="+")
         inv = {v: k for k, v in SORTS.items()}
         make_option_menu(bar, th, list(SORTS), self._on_sort, inv.get(self.state["sort"], "Recently edited"),
                          width=160).grid(row=0, column=1, padx=(10, 0))
@@ -148,7 +149,7 @@ class HomeView(ScrollPage):
         self.refresh_list()
 
     def _on_search(self, *_):
-        self.state["q"] = self.search_var.get()
+        self.state["q"] = self.search.get()
         if self._search_job:
             try:
                 self.after_cancel(self._search_job)
@@ -207,7 +208,7 @@ class HomeView(ScrollPage):
         card.grid(row=row, column=0, sticky="ew", pady=5)
         card.grid_columnconfigure(1, weight=1)
         card.configure(cursor="hand2")
-        ctk.CTkFrame(card, fg_color=th.accent, width=4, corner_radius=2).grid(row=0, column=0, rowspan=2, sticky="ns", padx=(0, 0), pady=10)
+        ctk.CTkFrame(card, fg_color=th.accent, width=4, height=8, corner_radius=2).grid(row=0, column=0, rowspan=2, sticky="ns", padx=(0, 0), pady=10)
 
         info = ctk.CTkFrame(card, fg_color="transparent")
         info.grid(row=0, column=1, sticky="ew", padx=(14, 8), pady=(12, 12))
@@ -234,7 +235,7 @@ class HomeView(ScrollPage):
         except Exception:
             when = ""
         bits = [f"{len(secs)} section{'s' if len(secs) != 1 else ''}", f"{words:,} words",
-                f"~{format_minutes(estimate_minutes(words, config.get('reading_wpm', 150)))}", when]
+                approx_minutes(estimate_minutes(words, config.get('reading_wpm', 150))), when]
         pct = int(float(s.get("progress", 0) or 0) * 100)
         if 2 < pct < 98:
             bits.append(f"{pct}% read")

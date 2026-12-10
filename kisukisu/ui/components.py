@@ -59,8 +59,11 @@ def font_choices():
     return curated + rest or ["TkDefaultFont"]
 
 
+MIN_UI_PX = 12          # nothing in the interface renders smaller than this
+
+
 def ui_font(size=13, weight="normal", slant="roman"):
-    return ctk.CTkFont(family=resolve_font(), size=size, weight=weight, slant=slant)
+    return ctk.CTkFont(family=resolve_font(), size=max(MIN_UI_PX, int(size)), weight=weight, slant=slant)
 
 
 # ── window helpers ────────────────────────────────────────────────
@@ -94,7 +97,7 @@ def style_menu(menu: tk.Menu, theme: Theme) -> tk.Menu:
             bg=theme.card_bg, fg=theme.text_main,
             activebackground=theme.accent, activeforeground=theme.on_accent,
             disabledforeground=theme.text_muted, bd=0, relief="flat",
-            font=(resolve_font(), 10),
+            font=(resolve_font(), 11),
         )
     except Exception:
         pass

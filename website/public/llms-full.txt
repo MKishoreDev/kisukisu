@@ -1,0 +1,55 @@
+# Kisukisu (கிசுகிசு) — Your little secret.
+
+> A free, open-source, offline-first presenter companion and teleprompter for online talks, workshops, interviews, and recordings.
+
+- Live Website: https://kisukisu.pages.dev/
+- Browser Web App: https://kisukisu.pages.dev/app/
+- Compact Summary: https://kisukisu.pages.dev/llms.txt
+- Source Repository: https://github.com/MKishoreDev/kisukisu
+- Install Help: https://github.com/MKishoreDev/kisukisu/blob/main/docs/INSTALL.md
+- Security Policy: https://github.com/MKishoreDev/kisukisu/blob/main/SECURITY.md
+- Author: Kishore M (@MKishoreDev)
+- Licence: MIT
+
+---
+
+## 1. Origin Story & Slogan
+- **Name:** **Kisukisu (கிசுகிசு)** — Tamil for a *whisper* or quiet private conversation.
+- **Slogan:** **Your little secret.**
+- **How it started:** Built out of a real workshop problem during live 90-minute student Google Meet sessions — juggling browser tabs, slides, terminals, and speaker notes on a phone below the monitor caused presenters to lose eye contact and risk accidental screen-share exposure. What started as a lightweight Python stealth overlay became a full cross-platform, open-source presenter workspace.
+
+## 2. Screen-Sharing Behavior & Privacy Architecture
+- **Windows 10 (build 19041 / 2004+) & Windows 11:** The Kisukisu reader applies `SetWindowDisplayAffinity(..., WDA_EXCLUDEFROMCAPTURE)` to its top-level HWND, excluding it from DWM screen capture even during an entire-screen share.
+- **macOS & Linux:** Neither OS exposes per-window capture exclusion to third-party apps; Kisukisu's built-in **Meeting guide** provides app-specific instructions for sharing only the slideshow/IDE window or tab across Google Meet, Zoom, Microsoft Teams, WhatsApp, Webex, OBS Studio, Discord, Google Slides, PowerPoint, and Keynote, or routing to a second monitor.
+- **Zero Network Calls:** Desktop app never connects to the internet, sends no telemetry or crash logs, and never accesses camera or microphone. All local scripts, presets, and 30-day trash backups reside strictly in `~/.kisukisu/`.
+- **Web App (`/app/`):** Runs client-side with zero uploads; scripts and preferences remain strictly in `localStorage`. In Chrome/Edge, Document Picture-in-Picture (`Pop out`) floats the reader above browser meetings.
+
+## 3. Capabilities & Script Format
+- **Supported Imports:** `.md`, `.txt`, `.docx`, `.pdf` (desktop) and `.md`/`.txt` (web).
+- **Smart Parsing:**
+  - `# Title` & `Tags:` are parsed for metadata and stripped from spoken text.
+  - `## Section` / `### Subsection` create jumpable sections (`→`, `←`, `PageDown`, `PageUp`, `S` menu).
+  - `[CUE: ...]` / `[SWITCH SLIDE]` / `**ACTION:**` lines extract into highlighted visual cue chips.
+  - Markdown bullets convert cleanly into readable bullets (`• `).
+- **Reader Controls:**
+  - `Space` or double-click: Play / Pause pixel-smooth scrolling
+  - Speed in WPM (80–260 WPM, default 140) or classic lines/sec
+  - `3·2·1` pre-scroll countdown (`countdown_seconds`)
+  - Target talk timer (`on pace`, `running long`, `over by X min`)
+  - `H`: Privacy Curtain (hides every word instantly)
+  - `F`: Focus mode (dims surrounding paragraphs)
+  - `M`: Compact strip under webcam (desktop) / Mirror mode for teleprompter glass (web)
+  - `T`: Pin above other windows
+  - `F11`: Fullscreen
+  - `?`: On-screen keyboard shortcut cheat-sheet
+  - Named Presets (save layout/speed/font/theme setups like *Workshop* or *Interview*)
+- **Themes:** Midnight, OLED Black, Paper White, Warm Cream, Lavender, Terminal — plus **Custom theme builder** (choose Accent, Background, Text colors and export/import JSON themes).
+
+## 4. Direct Install & Download Channels
+- **Web (Zero Install):** https://kisukisu.pages.dev/app/
+- **Windows 10/11 Installer (Per-User, No Admin):** https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Windows-x64-Setup.exe
+- **Windows Portable (.zip):** https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Windows-x64-Portable.zip
+- **macOS Apple Silicon (.dmg):** https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-macOS-arm64.dmg
+- **macOS Intel (.dmg):** https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-macOS-x86_64.dmg
+- **Linux x86_64 (.AppImage):** https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Linux-x86_64.AppImage
+- **PyPI Package:** `pip install kisukisu` then `python -m kisukisu`

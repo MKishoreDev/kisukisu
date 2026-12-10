@@ -15,7 +15,7 @@
 [![Local First](https://img.shields.io/badge/storage-100%25%20local-green?style=flat-square)](#privacy-architecture)
 [![Stars](https://img.shields.io/github/stars/MKishoreDev/kisukisu?style=flat-square&color=8055E8)](https://github.com/MKishoreDev/kisukisu/stargazers)
 
-[**Download .exe**](https://github.com/MKishoreDev/kisukisu/releases) · [**Quick Start**](#quick-start) · [**Capabilities**](#core-capabilities) · [**Contribute**](CONTRIBUTING.md)
+[**Website (`kisukisu.pages.dev`)**](https://kisukisu.pages.dev/) · [**Download**](https://kisukisu.pages.dev/#download) · [**Web version**](https://kisukisu.pages.dev/app/) · [**The Story**](#the-story-behind-kisukisu) · [**Capabilities**](#core-capabilities) · [**FAQ**](#faq--troubleshooting)
 
 <br/>
 
@@ -29,17 +29,15 @@
 
 ---
 
-## Why Kisukisu?
+## Why Kisukisu? — The Original Story
 
-Whenever I conduct a workshop or give a technical presentation on Google Meet, Zoom, or Teams, I run into the same frustration:
+Kisukisu began during live 90-minute student workshops on Google Meet. Running technical sessions meant juggling browser tabs, slides, terminals, and speaker notes propped on a phone underneath the monitor — losing eye contact with learners and constantly worrying that picking the wrong share option would expose private speaker scripts to everyone on the call.
 
-1. **Window juggling:** Constantly switching between the shared slide window and speaker notes.
-2. **Loss of eye contact:** Peeking down at a phone propped under the monitor.
-3. **Accidental exposure:** The constant fear of sharing the wrong window and revealing confidential speaker notes or interview outlines to the entire audience.
+Instead of signing up for bloated, subscription-locked teleprompter suites, I first built a tiny Python stealth script (`Ghost Teleprompter`) for a single workshop so the notes could hover calmly right below the webcam while staying out of the shared feed.
 
-Existing tools either felt bloated, demanded subscriptions and accounts, or showed up clumsily in the taskbar and screen recordings.
+We named it **Kisukisu (<span lang="ta">கிசுகிசு</span>)** — the Tamil word for a *whisper* or a hushed, private conversation between friends — paired with the slogan **"Your little secret."** Because it sits quietly beside you while you speak, keeping your cues and pacing on track without ever stealing focus from your audience.
 
-**Kisukisu** was built to solve this simply: an obsidian HUD that stays quietly on your screen. You see your script, your cues, and your live demo prompts. Your audience only sees your presentation.
+Built out of real workshop necessity. Open-sourced under the MIT license for anyone who teaches, speaks, interviews, or builds live.
 
 ---
 
@@ -71,7 +69,7 @@ Existing tools either felt bloated, demanded subscriptions and accounts, or show
 
 ## Table of Contents
 
-[Why](#why-kisukisu) · [Capabilities](#core-capabilities) · [Screen-Sharing Safety](#screen-sharing-safety) · [Themes](#themes) · [Shortcuts](#keyboard-controls) · [Quick Start](#quick-start) · [Script Format](#script-format) · [Architecture](#architecture) · [Privacy](#privacy-architecture) · [Contributing](#contributing)
+[The Story](#why-kisukisu--the-original-story) · [Capabilities](#core-capabilities) · [Screen-Sharing Safety](#screen-sharing-safety) · [Themes](#themes) · [Shortcuts](#keyboard-controls) · [Quick Start](#quick-start) · [Script Format](#script-format) · [FAQ](#faq--troubleshooting) · [Architecture](#architecture) · [Privacy](#privacy-architecture)
 
 ---
 
@@ -79,10 +77,14 @@ Existing tools either felt bloated, demanded subscriptions and accounts, or show
 
 - **A reader that behaves like a real window:** Native title bar, minimise / maximise / resize, shows in the taskbar and Alt-Tab, and always opens fully on-screen (validated against your real monitors and DPI scaling).
 - **Three modes:** Normal, **Compact** strip (park it under your webcam) and **Fullscreen** — switch with `M` / `F11`.
-- **Smooth teleprompter scrolling:** Pixel-smooth auto-scroll with 10 speeds, optional *pause at each section* (ideal when a section is a slide), and *resume where you stopped*.
+- **Smooth teleprompter scrolling:** Pixel-by-pixel auto-scroll with speed in words per minute (80–260, default 140) so it never runs ahead of you, optional *pause at each section* (ideal when a section is a slide), and *resume where you stopped*.
 - **Focus mode & reading line:** The paragraph you're on stays bright; everything else fades back.
 - **Cue chips:** `[CUE: Next slide]`, `[SWITCH SLIDE]`, `**ACTION:**` lines are pulled out and highlighted so you never miss a slide change.
-- **Timer:** Elapsed time plus an estimate of time left at your speaking pace.
+- **Timer with a talk-length target:** Elapsed time, time left, and "on pace" / "running long" / "over by 2 min" while you speak.
+- **Privacy curtain (`H`):** One key hides every word instantly — if someone walks up or you share the wrong window.
+- **Clicker mode:** Presentation remotes (Page Up / Page Down) jump between sections.
+- **Countdown & presets:** a 3-2-1 before the first scroll, and saved setups ("Workshop", "Interview", "Recording") you switch in one click.
+- **Meeting guide:** Step-by-step for Google Meet, Zoom, Teams, WhatsApp, Google Slides and PowerPoint/Keynote, plus a live "your notes are hidden" status.
 - **Fully customisable:** Fonts, size, weight, line & paragraph spacing, margins, alignment, opacity, 6 themes + your own colours (export/import to share), and **every shortcut is rebindable**.
 - **Import anything:** `.md`, `.txt`, `.docx` and `.pdf` (PDF needs `pypdf`, included in requirements).
 - **Safe by design:** Autosave, atomic writes, *Recently deleted* (30 days), backup & restore.
@@ -94,13 +96,15 @@ Existing tools either felt bloated, demanded subscriptions and accounts, or show
 
 ## Screen-Sharing Safety
 
-No software should promise 100% invisibility under every possible driver or capture configuration. Kisukisu provides clear, documented boundaries:
+No software should promise 100% invisibility across every operating system driver or capture pipeline. Kisukisu documents the exact behavior clearly:
 
 | Method | Mechanism | Audience Visibility | Recommended Use |
 |:---|:---|:---:|:---|
-| **Share Window / Tab** | Target specific application window | **Zero visibility** | Standard best practice for Google Meet, Zoom, Teams |
-| **Share Entire Desktop** | Windows OS-level `WDA_EXCLUDEFROMCAPTURE` | **Excluded at compositor** | Full-screen live terminal / IDE presentations |
-| **Dual Display** | Physical HDMI / USB-C monitor routing | **Zero visibility** | Large workshops and conference stages |
+| **Share Entire Desktop (Windows 10 2004+ / 11)** | Windows DWM `WDA_EXCLUDEFROMCAPTURE` | **Reader hidden at compositor** | Live full-screen IDE, browser & terminal demos |
+| **Share Window / Browser Tab (All OSes)** | Share only your slides/editor window | **Zero visibility** | Best universal method on macOS, Linux, Meet, Zoom & Teams |
+| **Dual Display** | Keep Kisukisu on display 1, share display 2 | **Zero visibility** | Conferences, long workshops & multi-screen setups |
+
+> **Note:** On **Windows 10 (build 19041+) and Windows 11**, *Hide from screen sharing* is enabled by default on the Kisukisu reader window — meaning **even if you share "Your entire screen"**, the reader is skipped by Windows capture. On **macOS and Linux**, the OS does not allow apps to exclude themselves from full-screen capture, so share a single window/tab or place Kisukisu on a second monitor. Always run a quick 10-second test meeting first.
 
 ---
 
@@ -128,8 +132,8 @@ Present without reaching for your mouse. **Every key below can be changed in Set
 | Key | Action |
 |:---|:---|
 | `Space` | Play / pause auto-scroll (double-click the text works too) |
-| `→` / `←` | Next / previous section |
-| `↑` / `↓`, `PageUp` / `PageDown` | Scroll |
+| `→` / `←`, `PageDown` / `PageUp` | Next / previous section (clicker mode — works with presentation remotes) |
+| `↑` / `↓` | Scroll |
 | `Home` / `End` | Back to start / jump to end |
 | `]` / `[` | Faster / slower |
 | `+` / `−` | Bigger / smaller text |
@@ -139,6 +143,8 @@ Present without reaching for your mouse. **Every key below can be changed in Set
 | `F11` | Fullscreen |
 | `S` | Section list |
 | `R` | Reset timer |
+| `H` | Privacy curtain (hide the text instantly) |
+| `?` | Show every shortcut |
 | `Esc` | Leave fullscreen / compact |
 | `Ctrl + W` | Close the reader |
 
@@ -148,14 +154,25 @@ In the library: `Ctrl+N` new script · `Ctrl+O` import · `Ctrl+F` search · `Ct
 
 ## Quick Start
 
-### 1. Download Standalone Executable (Windows — Recommended)
+### 1. Download the app (recommended)
 
-Download pre-compiled binaries directly from the **[Releases](https://github.com/MKishoreDev/kisukisu/releases)** page:
-- **`Kisukisu.exe`**: Zero setup required. Double-click and present.
-- **`Kisukisu-Windows-x64.zip`**: Portable zip archive.
+Download directly for your operating system from **[kisukisu.pages.dev/#download](https://kisukisu.pages.dev/#download)** or use the direct file links below:
+
+| Computer | Direct Download | Notes |
+|:---|:---|:---|
+| Windows 10 / 11 (Installer) | [`Kisukisu-Windows-x64-Setup.exe`](https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Windows-x64-Setup.exe) | Per-user installer, no admin rights needed |
+| Windows 10 / 11 (Portable) | [`Kisukisu-Windows-x64-Portable.zip`](https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Windows-x64-Portable.zip) | Unzip & run anywhere |
+| Mac — Apple Silicon (M1–M4) | [`Kisukisu-macOS-arm64.dmg`](https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-macOS-arm64.dmg) | Drag to Applications |
+| Mac — Intel | [`Kisukisu-macOS-x86_64.dmg`](https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-macOS-x86_64.dmg) | Drag to Applications |
+| Linux (x86-64 AppImage) | [`Kisukisu-Linux-x86_64.AppImage`](https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Linux-x86_64.AppImage) | `chmod +x` and run on any distro |
+
+> Or open the zero-install **[Web Version](https://kisukisu.pages.dev/app/)** straight in Chrome, Edge, Firefox, or Safari.
 
 > [!NOTE]
-> Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+> Seeing *"Windows protected your PC"* or *"Apple could not verify…"* on first launch? That is the
+> standard warning for apps from a publisher without a paid certificate — see
+> **[docs/INSTALL.md](docs/INSTALL.md)** for the one-click way past it, and
+> **[docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)** for how releases get signed.
 
 ### 2. Install as Python Package (Cross-Platform)
 
@@ -220,6 +237,9 @@ kisukisu/
 │   │   ├── welcome_screen.py  # First-launch onboarding
 │   │   └── views/             # Home · Editor · Appearance · Settings · Guide/About/Trash
 │   └── utils/                 # Platform integrations (Win32 helpers, tray, resource paths)
+├── website/                   # Website: Next.js + Tailwind + Framer Motion landing page and the web version (/app/)
+├── packaging/                 # PyInstaller spec, Windows installer, macOS .dmg and Linux AppImage scripts
+├── docs/                      # Install help and code-signing guide
 ├── sample_scripts/            # Sample presentation scripts (Tamil demo)
 ├── tests/                     # Automated unit test suite (Windows, macOS, Linux)
 ├── .github/workflows/         # CI/CD: cross-platform testing & automated release pipeline
@@ -238,7 +258,7 @@ kisukisu/
 | Taskbar Suppression | Supported | Supported | Window Manager Dependent |
 | System Tray Icon | Supported | Supported | Supported |
 | Multi-Display Selection | Supported | Supported | Supported |
-| Standalone Binary | `.exe` ([Releases](https://github.com/MKishoreDev/kisukisu/releases)) | `pip install` / Planned `.dmg` | `pip install` / Planned `AppImage` |
+| Standalone App | Installer `.exe` + portable `.zip` | `.dmg` (Apple Silicon & Intel) | `.AppImage` + `.tar.gz` |
 
 ---
 
@@ -262,17 +282,26 @@ python -m unittest discover -s tests -p "test_*.py"
 
 ---
 
-## Compilation
+## Building the apps
 
-To package Kisukisu as a standalone Windows executable:
+Releases are built automatically by GitHub Actions for all three systems
+(`.github/workflows/build.yml`): push a tag like `v1.1.0` and a release with every installer and a
+`SHA256SUMS.txt` is published. To build on your own machine (each OS builds its own app):
 
 ```bash
-python -m PyInstaller --noconsole --onefile --name Kisukisu --clean `
-  --icon assets/logo.ico `
-  --add-data "assets;assets" `
-  --collect-all customtkinter `
-  run_kisukisu.py
+pip install -r requirements.txt pyinstaller
+python packaging/make_version_info.py          # Windows file properties
+python -m PyInstaller packaging/kisukisu.spec --noconfirm --clean
 ```
+
+| OS | Result | Wrap it with |
+|:---|:---|:---|
+| Windows | `dist/Kisukisu/Kisukisu.exe` | `iscc /DAppVersion=1.1.0 packaging\windows\kisukisu.iss` → installer |
+| macOS | `dist/Kisukisu.app` | `bash packaging/macos/build_dmg.sh 1.1.0 arm64` → `.dmg` |
+| Linux | `dist/Kisukisu/Kisukisu` | `bash packaging/linux/build_appimage.sh 1.1.0` → `.AppImage` |
+
+The app is built as a folder (not `--onefile`): it starts in well under a second and is far less
+likely to be flagged by antivirus software.
 
 ---
 
@@ -303,7 +332,7 @@ As you can see…
 
 ## Roadmap
 
-- [ ] macOS `.dmg` and Linux `AppImage` standalone packages
+- [x] macOS `.dmg` and Linux `AppImage` standalone packages
 - [ ] Remote / second-device teleprompter control
 - [ ] Speech-pace tracker (offline audio pitch & tempo)
 - [ ] Additional import/export integrations
@@ -320,17 +349,20 @@ If Kisukisu helps you present with more confidence, a ⭐ helps others discover 
 
 ---
 
-## The Story Behind the Name
+## FAQ & Troubleshooting
 
-**Kisukisu (கிசுகிசு)** is inspired by the Tamil word for *whisper* or a hushed, private conversation. 
-
-The tool was designed to embody that quiet quality: it stays close while you speak, keeps your thoughts in order, and never steals focus from your audience.
-
-Built out of a personal need. Shared openly for anyone who speaks, teaches, or presents.
+- **Will my audience see Kisukisu if I share my entire screen?**
+  On Windows 10 (version 2004+) and Windows 11, the reader uses `WDA_EXCLUDEFROMCAPTURE` so Windows excludes it even during full-screen capture. On macOS and Linux, share only your slides window/tab or place Kisukisu on a second monitor.
+- **Why does Windows SmartScreen or macOS Gatekeeper show a warning?**
+  Both systems warn when an app doesn't carry a paid publisher certificate yet. v1.1 builds avoid one-file self-extracting packers and UPX to minimize false flags, and every binary is built transparently by GitHub Actions with `SHA256SUMS.txt`. See [docs/INSTALL.md](docs/INSTALL.md).
+- **Where are my scripts and settings saved?**
+  Locally in `~/.kisukisu/` (`C:\Users\<you>\.kisukisu\` on Windows). Upgrading or uninstalling never deletes your scripts, and deleted items stay in *Recently deleted* for 30 days.
+- **What is the difference between the Desktop app and `kisukisu.pages.dev/app/`?**
+  The browser version runs instantly with zero install (including floating Picture-in-Picture in Chrome/Edge and Mirror mode). The Desktop app adds Windows capture exclusion, global always-on-top, multi-display targeting, Word/PDF imports, and named presets.
 
 ---
 
 ## License
 
 Released under the [MIT License](LICENSE).  
-Copyright (c) 2026 Kishore M & Kisukisu Contributors.
+Copyright (c) 2026 Kishore M.

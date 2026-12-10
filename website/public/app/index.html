@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kisukisu web (கிசுகிசு) — Your little secret.</title>
+<meta name="description" content="Paste your script and present with a smooth, private teleprompter in your browser. Paper Light & Dark themes. Nothing leaves your device.">
+<meta name="theme-color" content="#F4F1FB">
+<link rel="icon" href="../img/favicon.png">
+<style id="kisu-style">
+@font-face{font-family:"Schibsted";src:url(../fonts/schibsted.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Atkinson";src:url(../fonts/atkinson-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Atkinson";src:url(../fonts/atkinson-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Tamil";src:url(../fonts/tamil-700.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{
+  --bg:#F4F1FB;--panel:#FFFFFF;--reader:#FAF9FE;--wash:#ECE6FD;--line:#E2DBF5;
+  --violet:#8055E8;--violet-hi:#6E42DB;--violet-deep:#2A1667;
+  --cue-bg:#ECE6FD;--cue-fg:#3E2296;--text:#17132A;--mist:#6B6390;--dim:#ADA6C7;
+  --ok:#0E8A58;--warn:#B45309;--bad:#DC2626;--shadow:0 10px 30px -12px rgba(42,22,103,.16);
+  --body:"Atkinson","Tamil",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Schibsted",var(--body);--size:34px;--lh:1.52;
+}
+html[data-theme="midnight"]{
+  --bg:#141024;--panel:#1E1836;--reader:#120E20;--wash:#2A214A;--line:#352D57;
+  --violet:#8055E8;--violet-hi:#9B78F2;--violet-deep:#C9B8FF;
+  --cue-bg:#2C2253;--cue-fg:#D3C6FF;--text:#F2EEFF;--mist:#A9A2C2;--dim:#6F6890;
+  --ok:#5BD6A0;--warn:#FBBF24;--bad:#F87171;--shadow:0 16px 38px -12px rgba(0,0,0,.55);
+}
+html[data-theme="oled"]{
+  --bg:#000000;--panel:#0B0B10;--reader:#000000;--wash:#18132B;--line:#222030;
+  --violet:#8055E8;--violet-hi:#9B78F2;--violet-deep:#C9B8FF;
+  --cue-bg:#22173D;--cue-fg:#D6C9FF;--text:#FFFFFF;--mist:#9A96AE;--dim:#524F64;
+  --ok:#5BD6A0;--warn:#FBBF24;--bad:#F87171;--shadow:0 16px 38px -12px rgba(0,0,0,.7);
+}
+html[data-theme="cream"]{
+  --bg:#FBF7EE;--panel:#FFFFFF;--reader:#FDF9F1;--wash:#F3EAD8;--line:#E5DAC4;
+  --violet:#7B4FE0;--violet-hi:#653BC8;--violet-deep:#361E70;
+  --cue-bg:#EFE6FF;--cue-fg:#43248C;--text:#261E16;--mist:#75695C;--dim:#B6AA9C;
+  --ok:#0E8A58;--warn:#B45309;--bad:#DC2626;--shadow:0 10px 30px -12px rgba(56,38,18,.12);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 var(--body);display:flex;flex-direction:column;transition:background .25s ease,color .2s ease}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;min-width:38px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700;font-size:14px;color:var(--text);text-decoration:none;white-space:nowrap;transition:transform .15s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.btn:hover{border-color:var(--violet);transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--violet);border-color:var(--violet);color:#fff;box-shadow:0 8px 18px -8px rgba(128,85,232,.65)}
+.btn.primary:hover{background:var(--violet-hi);border-color:var(--violet-hi)}
+.btn.subtle{background:var(--wash);border-color:transparent;color:var(--violet-deep)}
+.btn.subtle:hover{border-color:var(--violet)}
+.btn[aria-pressed=true]{background:var(--wash);border-color:var(--violet);color:var(--violet-deep)}
+.btn svg{width:17px;height:17px}
+.icon{padding:0;width:38px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* top bar */
+.bar{display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;font:800 19px var(--display);color:var(--text);text-decoration:none;letter-spacing:-.02em}
+.brand img{width:28px;height:28px}
+.brand em{font:700 11px var(--body);color:var(--cue-fg);background:var(--wash);border-radius:999px;padding:3px 9px;font-style:normal}
+.slogan{font-size:12px;font-weight:700;color:var(--mist)}
+.bar .grow{flex:1}
+.theme-sw{display:inline-flex;align-items:center;gap:4px;background:var(--bg);padding:3px;border-radius:12px;border:1px solid var(--line)}
+.theme-sw button{border:0;background:transparent;padding:5px 10px;border-radius:9px;font-size:12px;font-weight:700;color:var(--mist);cursor:pointer;transition:all .15s ease}
+.theme-sw button:hover{color:var(--text)}
+.theme-sw button[aria-pressed=true]{background:var(--panel);color:var(--text);box-shadow:0 2px 6px rgba(23,19,42,.08)}
+.note{color:var(--mist);font-size:13px}
+.note a{color:var(--violet);font-weight:700;text-decoration:none}
+.note a:hover{text-decoration:underline}
+@media (max-width:860px){.note,.slogan{display:none}}
+
+/* editor */
+#edit{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;padding:16px;min-height:0;max-width:1380px;width:100%;margin:0 auto}
+.editor-card{display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+.editor-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--reader)}
+.editor-bar span.stat{margin-left:auto;font-size:13px;color:var(--mist)}
+#edit textarea{flex:1;resize:none;border:0;background:var(--panel);padding:22px clamp(16px,3.5vw,38px);font:17px/1.7 var(--body);color:var(--text);outline:none;min-height:240px}
+#edit textarea::placeholder{color:var(--dim)}
+#edit aside{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+#edit h2{font:800 15px var(--display);margin:0 0 6px}
+#edit aside p,#edit aside li{color:var(--mist);font-size:14px;margin:0}
+#edit aside ul{padding-left:18px;margin:6px 0 0;display:flex;flex-direction:column;gap:6px}
+#edit aside code{color:var(--cue-fg);background:var(--cue-bg);padding:1px 5px;border-radius:6px;font-size:12px;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+label.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:var(--mist)}
+label.field select{height:40px;border-radius:12px;border:1px solid var(--line);background:var(--reader);padding:0 12px;color:var(--text)}
+.divider{height:1px;background:var(--line)}
+.app-callout{background:var(--wash);border-radius:14px;padding:12px 14px;font-size:13px;color:var(--text);line-height:1.5}
+.app-callout a{color:var(--violet-deep);font-weight:700}
+@media (max-width:860px){
+  #edit{grid-template-columns:1fr;grid-template-rows:minmax(300px,1fr) auto;padding:10px;gap:10px;overflow-y:auto}
+  #edit aside{overflow:visible}
+}
+
+/* reader */
+#read{flex:1;display:none;flex-direction:column;min-height:0;background:var(--reader)}
+body.reading .bar{display:none}
+body.reading #edit{display:none}
+body.reading #read{display:flex}
+.rhead{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mist);background:var(--panel)}
+.rhead b{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%;font-family:var(--display)}
+.rhead .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+.rhead .clock.warn{color:var(--warn)}.rhead .clock.over{color:var(--bad)}
+.rhead .pos{color:var(--violet-deep);background:var(--wash);padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px;font-variant-numeric:tabular-nums}
+.progress{height:3px;background:var(--line)}.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--violet-hi));transition:width .1s linear}
+.stage{position:relative;flex:1;min-height:0}
+.scroller{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.text{max-width:46ch;margin:0 auto;padding:38vh clamp(16px,5vw,56px) 70vh;font:400 var(--size)/var(--lh) var(--body);text-align:left}
+.text.center{text-align:center}
+body.mirror .text{transform:scaleX(-1)}
+.text .sec{font:800 calc(var(--size)*.62)/1.22 var(--display);color:var(--violet);margin:1.25em 0 .45em;letter-spacing:-.02em}
+.text .cue{display:inline-block;font:700 calc(var(--size)*.44)/1.25 var(--body);color:var(--cue-fg);background:var(--cue-bg);border-radius:10px;padding:.35em .7em;margin:0 0 .65em}
+.text p{margin:0 0 .85em;transition:color .25s ease,opacity .25s ease}
+body.focus .text p{color:var(--dim)}
+body.focus .text p.on{color:var(--text)}
+.text .inl{color:var(--cue-fg);background:var(--cue-bg);border-radius:6px;padding:0 .25em;font-weight:700}
+.ruler{position:absolute;left:0;right:0;top:38%;height:1.5px;background:linear-gradient(90deg,var(--violet),transparent 85%);opacity:.55;pointer-events:none}
+.ruler::before{content:"";position:absolute;left:6px;top:-5px;border:5px solid transparent;border-left:8px solid var(--violet)}
+.curtain{position:absolute;inset:0;background:var(--reader);display:none;place-items:center;text-align:center;color:var(--mist);cursor:pointer;backdrop-filter:blur(8px)}
+.curtain b{display:block;color:var(--text);font-size:20px;margin-bottom:4px;font-family:var(--display)}
+body.curtained .curtain{display:grid}
+.tools{display:flex;align-items:center;gap:7px;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.tools .sep{flex:1}
+.speed{min-width:86px;text-align:center;color:var(--mist);font-size:13px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:78px;transform:translateX(-50%) translateY(6px);background:var(--text);color:var(--panel);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:700;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;box-shadow:var(--shadow)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+dialog{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--text);padding:24px 28px;max-width:min(600px,94vw);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(23,19,42,.45);backdrop-filter:blur(4px)}
+dialog h2{margin:0 0 14px;font:800 19px var(--display)}
+dialog dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0}
+dialog dt{text-align:right}
+dialog dt kbd{font:700 12px var(--body);color:var(--cue-fg);background:var(--cue-bg);padding:2px 7px;border-radius:6px}
+dialog dd{margin:0;color:var(--mist);font-size:14px}
+@media (max-width:640px){.hide-s{display:none}}
+@media (prefers-reduced-motion:reduce){.text p,body,.btn{transition:none}}
+</style>
+</head>
+<body class="focus">
+<header class="bar">
+  <a class="brand" href="../index.html"><img src="../img/logo-192.png" alt="" width="28" height="28">kisukisu. <em>web</em></a>
+  <span class="slogan">கிசுகிசு · Your little secret.</span>
+  <span class="grow"></span>
+  <div class="theme-sw" role="group" aria-label="Theme">
+    <button type="button" data-th="paper" aria-pressed="true">Paper</button>
+    <button type="button" data-th="cream" aria-pressed="false">Cream</button>
+    <button type="button" data-th="midnight" aria-pressed="false">Midnight</button>
+    <button type="button" data-th="oled" aria-pressed="false">OLED</button>
+  </div>
+  <span class="note">Stored locally in browser · <a href="../index.html#download">Get Desktop App</a></span>
+</header>
+
+<!-- ── edit ── -->
+<main id="edit">
+  <section class="editor-card" aria-label="Script editor">
+    <div class="editor-bar">
+      <button class="btn subtle" id="ins-sec" type="button">+ Section</button>
+      <button class="btn subtle" id="ins-cue" type="button">+ [CUE:]</button>
+      <button class="btn" id="export-md" type="button" title="Save as .md file">Save .md</button>
+      <span class="stat" id="stats"><b>0</b> words</span>
+    </div>
+    <label class="sr" for="script">Your script</label>
+    <textarea id="script" spellcheck="true" placeholder="Paste or type your script here.
+
+# Title of your talk
+## First section
+[CUE: Smile, next slide]
+What you will say…"></textarea>
+  </section>
+
+  <aside>
+    <div class="row">
+      <button class="btn primary" id="present" type="button" style="flex:1">▶ Present now</button>
+      <label class="btn" for="file" title="Open .md or .txt">Open file<input id="file" type="file" accept=".md,.markdown,.txt,text/plain" class="sr"></label>
+    </div>
+
+    <label class="field">Target talk length
+      <select id="target">
+        <option value="0">No timer target</option>
+        <option value="5">5 minutes</option>
+        <option value="10">10 minutes</option>
+        <option value="15">15 minutes</option>
+        <option value="20">20 minutes</option>
+        <option value="30">30 minutes</option>
+        <option value="45">45 minutes</option>
+        <option value="60">60 minutes</option>
+      </select>
+    </label>
+
+    <div class="divider"></div>
+
+    <div>
+      <h2>Formatting tips</h2>
+      <ul>
+        <li><code>## Heading</code> starts a jumpable section for arrow keys or clickers.</li>
+        <li><code>[CUE: Next slide]</code> highlights as a bright pill badge.</li>
+        <li>Leave an empty line between paragraphs for clean Focus highlighting.</li>
+      </ul>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="sample" type="button" style="flex:1">Load example</button>
+      <button class="btn" id="clear" type="button">Clear</button>
+    </div>
+
+    <div class="app-callout">
+      <b>Want Windows screen-capture exclusion &amp; Word/PDF import?</b> Download the <a href="../index.html#download">free desktop app</a> — or in Chrome/Edge, press <b>Pop out</b> while presenting to float above your meeting.
+    </div>
+  </aside>
+</main>
+
+<!-- ── read ── -->
+<section id="read" aria-label="Reader">
+  <div class="rhead">
+    <b id="r-title">Script</b>
+    <span class="pos" id="r-pos">1 / 1</span>
+    <span class="clock" id="r-clock" aria-live="off">00:00</span>
+  </div>
+  <div class="progress"><i id="r-prog"></i></div>
+  <div class="stage" id="stage">
+    <div class="scroller" id="scroller" tabindex="-1"><div class="text" id="text"></div></div>
+    <div class="ruler"></div>
+    <div class="curtain" id="curtain"><div><b>Text hidden</b>Press H or click anywhere to show your script again</div></div>
+  </div>
+  <div class="tools">
+    <button class="btn icon" id="prev" type="button" title="Previous section (←)" aria-label="Previous section">‹</button>
+    <button class="btn primary icon" id="play" type="button" title="Play / pause (Space)" aria-label="Play">▶</button>
+    <button class="btn icon" id="next" type="button" title="Next section (→)" aria-label="Next section">›</button>
+    <button class="btn icon" id="slower" type="button" title="Slower ([)" aria-label="Slower">−</button>
+    <span class="speed" id="speed" aria-live="polite">140 WPM</span>
+    <button class="btn icon" id="faster" type="button" title="Faster (])" aria-label="Faster">+</button>
+    <span class="sep"></span>
+    <button class="btn icon hide-s" id="smaller" type="button" title="Smaller text (−)" aria-label="Smaller text">A−</button>
+    <button class="btn icon hide-s" id="bigger" type="button" title="Bigger text (+)" aria-label="Bigger text">A+</button>
+    <button class="btn icon" id="hide" type="button" title="Privacy curtain (H)" aria-label="Privacy curtain" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.2 6.3C3.8 8 2.5 12 2.5 12s3.5 7 9.5 7c1.7 0 3.2-.5 4.5-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+    <button class="btn hide-s" id="mirror" type="button" title="Mirror for teleprompter glass (M)" aria-pressed="false">Mirror</button>
+    <button class="btn icon hide-s" id="r-theme" type="button" title="Cycle theme" aria-label="Cycle theme">◐</button>
+    <button class="btn subtle" id="pop" type="button" title="Float the reader above other windows" hidden>Pop out</button>
+    <button class="btn icon hide-s" id="full" type="button" title="Fullscreen (F)" aria-label="Fullscreen">⤢</button>
+    <button class="btn icon" id="help" type="button" title="Shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+    <button class="btn" id="done" type="button" title="Back to editing (Esc)">Edit</button>
+  </div>
+</section>
+
+<dialog id="keys" aria-labelledby="keys-h">
+  <h2 id="keys-h">Keyboard shortcuts</h2>
+  <dl>
+    <dt><kbd>Space</kbd></dt><dd>Play / pause scrolling (or double-click text)</dd>
+    <dt><kbd>→ ←</kbd> <kbd>PgDn PgUp</kbd></dt><dd>Next / previous section (works with clickers)</dd>
+    <dt><kbd>↑ ↓</kbd></dt><dd>Nudge one line up or down</dd>
+    <dt><kbd>] [</kbd></dt><dd>Faster / slower speaking pace (WPM)</dd>
+    <dt><kbd>+ −</kbd></dt><dd>Bigger / smaller text</dd>
+    <dt><kbd>H</kbd></dt><dd>Privacy curtain (hide every word)</dd>
+    <dt><kbd>M</kbd></dt><dd>Mirror text for teleprompter glass</dd>
+    <dt><kbd>L</kbd></dt><dd>Focus line dimming on / off</dd>
+    <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
+    <dt><kbd>R</kbd></dt><dd>Reset talk timer</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Return to script editor</dd>
+  </dl>
+  <form method="dialog" style="margin-top:16px;text-align:right"><button class="btn primary">Close</button></form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("kisu-web-" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("kisu-web-" + k, JSON.stringify(v)); } catch {} },
+  };
+  const THEMES = ["paper", "cream", "midnight", "oled"];
+  const S = { speed: store.get("speed", 4), size: store.get("size", innerWidth < 640 ? 26 : 34), focus: store.get("focus", true),
+              mirror: false, target: store.get("target", 0), theme: store.get("theme", "paper") };
+  let pipDoc = null;
+
+  function applyTheme(name) {
+    if (!THEMES.includes(name)) name = "paper";
+    S.theme = name; store.set("theme", name);
+    document.documentElement.setAttribute("data-theme", name);
+    if (pipDoc) pipDoc.documentElement.setAttribute("data-theme", name);
+    document.querySelectorAll(".theme-sw button").forEach(b => b.setAttribute("aria-pressed", b.dataset.th === name));
+  }
+  document.querySelectorAll(".theme-sw button").forEach(b => b.onclick = () => applyTheme(b.dataset.th));
+  $("r-theme").onclick = () => {
+    const next = THEMES[(THEMES.indexOf(S.theme) + 1) % THEMES.length];
+    applyTheme(next);
+    toast("Theme: " + next);
+  };
+
+  const SAMPLE = `# Weekly workshop — Your little secret
+## Welcome
+[CUE: Smile and look at the camera]
+Good evening, everyone, and thank you for joining. Tonight is about presenting calmly, without hunting for your notes.
+
+## The problem
+[CUE: Next slide]
+When we share our screen, our notes are either visible to everyone or hidden where we can't see them.
+
+So we look down at a phone, lose eye contact, and lose the room.
+
+## The fix
+[CUE: Switch to live demo]
+Keep your words right under the camera. Share only your slides. Press H if anyone walks in.
+
+## Tamil + English support
+கிசுகிசு (Kisukisu) — உங்கள் சிறிய ரகசியம். Write freely in Tamil, Hindi, Telugu, or English.
+
+## Close
+[CUE: Last slide — thank you]
+Thank you. I'd love to hear your questions.`;
+
+  const ta = $("script");
+  ta.value = store.get("script", "");
+  $("target").value = String(S.target);
+  const words = t => (t.match(/\S+/g) || []).length;
+  function stats() {
+    const w = words(ta.value.replace(/\[[^\]\n]{1,60}\]/g, ""));
+    const min = w / 150;
+    $("stats").innerHTML = `<b>${w.toLocaleString()}</b> words · ${min < 1 ? "<b>under 1 min</b>" : `~<b>${Math.round(min)} min</b>`}`;
+  }
+  function insertSnippet(snip) {
+    const start = ta.selectionStart || 0, end = ta.selectionEnd || 0;
+    const prefix = start > 0 && ta.value[start - 1] !== "\n" ? "\n" : "";
+    ta.setRangeText(prefix + snip, start, end, "end");
+    store.set("script", ta.value); stats(); ta.focus();
+  }
+  $("ins-sec").onclick = () => insertSnippet("## Section title\n");
+  $("ins-cue").onclick = () => insertSnippet("[CUE: Next slide]\n");
+  $("export-md").onclick = () => {
+    if (!ta.value.trim()) { toast("Write or load a script first"); return; }
+    const blob = new Blob([ta.value], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "kisukisu-script.md"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Saved kisukisu-script.md");
+  };
+  let saveJob;
+  ta.addEventListener("input", () => { stats(); clearTimeout(saveJob); saveJob = setTimeout(() => store.set("script", ta.value), 300); });
+  $("sample").onclick = () => { ta.value = SAMPLE; store.set("script", ta.value); stats(); ta.focus(); toast("Example loaded"); };
+  $("clear").onclick = () => { if (!ta.value || confirm("Clear the script from this browser?")) { ta.value = ""; store.set("script", ""); stats(); ta.focus(); } };
+  $("file").onchange = e => { const f = e.target.files[0]; if (!f) return;
+    f.text().then(t => { ta.value = t; store.set("script", t); stats(); toast(`Opened ${f.name}`); }); };
+  $("target").onchange = e => { S.target = +e.target.value; store.set("target", S.target); };
+  stats();
+
+  const esc = s => s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  function render(src) {
+    const out = []; let title = ""; let para = [];
+    const flush = () => { if (para.length) { const t = esc(para.join(" ")).replace(/\[[^\]\n]{1,60}\]/g, m => `<span class="inl">${m}</span>`); out.push(`<p>${t}</p>`); para = []; } };
+    for (const raw of src.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || /^-{3,}$/.test(line)) { flush(); continue; }
+      if (/^tags:/i.test(line) || /^\*\*say:\*\*$/i.test(line)) continue;
+      let m;
+      if ((m = line.match(/^#\s+(.*)/)) && !title) { flush(); title = m[1]; continue; }
+      if ((m = line.match(/^#{1,3}\s+(.*)/))) { flush(); out.push(`<h2 class="sec">${esc(m[1])}</h2>`); continue; }
+      if ((m = line.match(/^\[(?:cue:\s*)?([^\]]{1,80})\]$/i)) || (m = line.match(/^\*\*action:\*\*\s*(.*)/i))) {
+        flush(); out.push(`<div><span class="cue">▸ ${esc(m[1])}</span></div>`); continue; }
+      para.push(line.replace(/\*\*(.*?)\*\*/g, "$1"));
+    }
+    flush();
+    if (!out.some(x => x.startsWith("<h2"))) out.unshift(`<h2 class="sec">${esc(title || "Your script")}</h2>`);
+    $("text").innerHTML = out.join("");
+    $("r-title").textContent = title || "Your script";
+  }
+
+  const sc = $("scroller"), textEl = $("text");
+  let playing = false, raf = 0, last = 0, acc = 0, tStart = 0, paused = 0, clockJob = 0;
+  let paras = [], secs = [];
+  const lineH = () => S.size * 1.52;
+  const wpm = () => 60 + 20 * S.speed;
+  const bodies = () => [document.body, pipDoc && pipDoc.body].filter(Boolean);
+  function toggleFocus() { S.focus = !S.focus; store.set("focus", S.focus); applyLook(); }
+  function applyLook() {
+    [document, pipDoc].filter(Boolean).forEach(d => d.documentElement.style.setProperty("--size", S.size + "px"));
+    bodies().forEach(b => { b.classList.toggle("focus", S.focus); b.classList.toggle("mirror", S.mirror); });
+    $("mirror").setAttribute("aria-pressed", S.mirror);
+    $("speed").textContent = `${wpm()} WPM`;
+  }
+  function index() { paras = [...textEl.querySelectorAll("p")]; secs = [...textEl.querySelectorAll(".sec")]; }
+  function rulerY() { return sc.getBoundingClientRect().top + sc.clientHeight * 0.38; }
+  function update() {
+    const y = rulerY(); let cur = 0;
+    paras.forEach((p, i) => { if (p.getBoundingClientRect().top <= y) cur = i; });
+    paras.forEach((p, i) => p.classList.toggle("on", i === cur));
+    let s = 0; secs.forEach((h, i) => { if (h.getBoundingClientRect().top <= y + 4) s = i; });
+    $("r-pos").textContent = `${s + 1} / ${secs.length}`;
+    const max = sc.scrollHeight - sc.clientHeight;
+    $("r-prog").style.width = (max > 0 ? (sc.scrollTop / max) * 100 : 0) + "%";
+  }
+  sc.addEventListener("scroll", () => requestAnimationFrame(update), {passive: true});
+
+  function tick(now) {
+    const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    acc += (0.2 + S.speed * 0.25) * lineH() * dt;
+    const n = Math.floor(acc);
+    if (n) { acc -= n; sc.scrollTop += n; }
+    if (sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 1) { pause(); toast("End of script"); return; }
+    raf = requestAnimationFrame(tick);
+  }
+  function play() { if (playing) return; playing = true; $("play").textContent = "❚❚"; $("play").setAttribute("aria-label", "Pause");
+    if (!tStart) tStart = Date.now(); else if (paused) { tStart += Date.now() - paused; paused = 0; }
+    last = performance.now(); raf = requestAnimationFrame(tick); }
+  function pause() { if (!playing) return; playing = false; cancelAnimationFrame(raf); paused = Date.now();
+    $("play").textContent = "▶"; $("play").setAttribute("aria-label", "Play"); }
+  const toggle = () => (playing ? pause() : play());
+
+  function goSection(d) {
+    const y = rulerY(); let s = 0;
+    secs.forEach((h, i) => { if (h.getBoundingClientRect().top <= y + 4) s = i; });
+    const t = secs[Math.max(0, Math.min(secs.length - 1, s + d))];
+    if (t) sc.scrollTop += t.getBoundingClientRect().top - y + 2;
+  }
+  function speed(d) { S.speed = Math.max(1, Math.min(10, S.speed + d)); store.set("speed", S.speed); applyLook(); }
+  function size(d) { const y = sc.scrollTop / (sc.scrollHeight || 1); S.size = Math.max(18, Math.min(96, S.size + d)); store.set("size", S.size); applyLook(); sc.scrollTop = y * sc.scrollHeight; }
+  function curtain() { const on = !document.body.classList.contains("curtained");
+    bodies().forEach(b => b.classList.toggle("curtained", on)); if (on) pause(); $("hide").setAttribute("aria-pressed", on); }
+
+  function clock() {
+    const el = $("r-clock");
+    const sec = tStart ? Math.floor(((paused || Date.now()) - tStart) / 1000) : 0;
+    const mm = String(Math.floor(sec / 60)).padStart(2, "0"), ss = String(sec % 60).padStart(2, "0");
+    let txt = `${mm}:${ss}`, cls = "";
+    if (S.target) {
+      txt += ` / ${S.target}:00`;
+      const target = S.target * 60, max = sc.scrollHeight - sc.clientHeight;
+      const prog = max > 0 ? sc.scrollTop / max : 0;
+      if (sec > target) { const o = Math.floor((sec - target) / 60); txt += o >= 1 ? ` · over by ${o} min` : " · over time"; cls = "over"; }
+      else if (sec > 0 && prog + 0.1 < sec / target) { txt += " · running long"; cls = "warn"; }
+      else if (sec > 0) txt += " · on pace";
+    }
+    el.textContent = txt; el.className = "clock " + cls;
+  }
+
+  function present() {
+    if (!ta.value.trim()) { toast("Add a script first, or load the example"); ta.focus(); return; }
+    render(ta.value); index(); applyLook();
+    document.body.classList.add("reading");
+    sc.scrollTop = store.get("pos", 0) > 0 && store.get("pos-src", "") === ta.value.length + ":" + ta.value.slice(0, 40) ? store.get("pos", 0) : 0;
+    tStart = 0; paused = 0; update(); clock();
+    clearInterval(clockJob); clockJob = setInterval(clock, 500);
+    sc.focus();
+  }
+  function edit() {
+    pause(); store.set("pos", sc.scrollTop); store.set("pos-src", ta.value.length + ":" + ta.value.slice(0, 40));
+    clearInterval(clockJob); document.body.classList.remove("reading", "curtained"); ta.focus();
+  }
+
+  $("present").onclick = present; $("done").onclick = edit; $("play").onclick = toggle;
+  $("prev").onclick = () => goSection(-1); $("next").onclick = () => goSection(1);
+  $("slower").onclick = () => speed(-1); $("faster").onclick = () => speed(1);
+  $("smaller").onclick = () => size(-4); $("bigger").onclick = () => size(4);
+  $("hide").onclick = curtain; $("curtain").onclick = curtain;
+  $("mirror").onclick = () => { S.mirror = !S.mirror; applyLook(); };
+  $("help").onclick = () => $("keys").showModal();
+  $("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+  textEl.addEventListener("dblclick", toggle);
+
+  addEventListener("keydown", e => {
+    if (!document.body.classList.contains("reading") || e.ctrlKey || e.metaKey || e.altKey) return;
+    if ($("keys").open) return;
+    const k = e.key, map = {
+      " ": toggle, ArrowRight: () => goSection(1), ArrowLeft: () => goSection(-1),
+      PageDown: () => goSection(1), PageUp: () => goSection(-1),
+      ArrowDown: () => (sc.scrollTop += lineH()), ArrowUp: () => (sc.scrollTop -= lineH()),
+      "]": () => speed(1), "[": () => speed(-1), "+": () => size(4), "=": () => size(4), "-": () => size(-4),
+      h: curtain, H: curtain, m: () => $("mirror").click(), M: () => $("mirror").click(),
+      l: toggleFocus, L: toggleFocus,
+      f: () => $("full").click(), F: () => $("full").click(), r: () => { tStart = playing ? Date.now() : 0; paused = 0; clock(); toast("Timer reset"); },
+      "?": () => $("keys").showModal(), Escape: edit, Home: () => (sc.scrollTop = 0), End: () => (sc.scrollTop = sc.scrollHeight),
+    };
+    if (map[k]) { e.preventDefault(); map[k](); }
+  });
+
+  if ("documentPictureInPicture" in window) {
+    const pop = $("pop"); pop.hidden = false;
+    pop.onclick = async () => {
+      if (window.documentPictureInPicture.window) { window.documentPictureInPicture.window.close(); return; }
+      const read = $("read");
+      const pip = await documentPictureInPicture.requestWindow({width: 520, height: 320});
+      pip.document.head.append($("kisu-style").cloneNode(true));
+      pip.document.documentElement.setAttribute("data-theme", S.theme);
+      pip.document.body.className = document.body.className + " reading";
+      pip.document.body.style.cssText = "display:flex;flex-direction:column";
+      pip.document.documentElement.style.setProperty("--size", S.size + "px");
+      const holder = document.createElement("div"); holder.id = "pip-holder";
+      read.before(holder); pip.document.body.append(read);
+      pip.addEventListener("keydown", e => dispatchEvent(new KeyboardEvent("keydown", {key: e.key})));
+      pop.textContent = "Return";
+      pipDoc = pip.document;
+      pip.addEventListener("pagehide", () => { holder.replaceWith(read); pipDoc = null; pop.textContent = "Pop out"; });
+      update();
+    };
+  }
+
+  let tt; function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 1800); }
+  addEventListener("resize", () => requestAnimationFrame(update));
+  applyTheme(S.theme);
+  applyLook();
+})();
+</script>
+</body>
+</html>

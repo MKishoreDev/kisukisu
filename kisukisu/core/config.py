@@ -33,6 +33,9 @@ DEFAULT_SETTINGS = {
     "opacity": 0.96,
     # ── Reader behaviour ──────────────────────────────────────
     "auto_scroll_speed": 4,       # 1 (slow) … 10 (fast)
+    "speed_mode": "wpm",          # wpm: speed levels are speaking speeds (80–260 words/min) | lines: classic lines/sec
+    "countdown_seconds": 0,       # 0 = start scrolling at once; 3 or 5 = on-screen countdown first
+    "reader_presets": {},         # name -> saved reader look & behaviour
     "pause_between_sections": False,   # auto-scroll pauses when a new section starts (slide changes)
     "focus_mode": True,           # dim everything except the current paragraph
     "show_ruler": True,
@@ -42,6 +45,8 @@ DEFAULT_SETTINGS = {
     "show_timer": True,
     "resume_position": True,
     "reading_wpm": 150,
+    "target_minutes": 0,          # planned talk length; 0 = no target (pace hints off)
+    "clicker_mode": True,         # Page Up / Page Down (presentation remotes) jump sections
     # ── Window ────────────────────────────────────────────────
     "always_on_top": True,
     "hide_from_taskbar": False,   # opt-in; hiding it made the window hard to reach
@@ -72,6 +77,8 @@ _NUMERIC = {
     "auto_scroll_speed": (int, 1, 10),
     "ruler_position": (float, 0.15, 0.80),
     "reading_wpm": (int, 60, 300),
+    "target_minutes": (int, 0, 240),
+    "countdown_seconds": (int, 0, 10),
     "selected_monitor": (int, 0, 16),
     "reader_w": (int, 320, 6000), "reader_h": (int, 160, 6000),
     "compact_w": (int, 320, 6000), "compact_h": (int, 110, 1200),
@@ -81,6 +88,7 @@ _NULLABLE_INT = ("reader_x", "reader_y", "compact_x", "compact_y", "main_x", "ma
 _CHOICES = {
     "font_weight": ("normal", "bold"),
     "text_align": ("left", "center"),
+    "speed_mode": ("wpm", "lines"),
 }
 
 
@@ -112,6 +120,14 @@ class ConfigManager:
                 return None if value is None else int(value)
             if key in _CHOICES:
                 return value if value in _CHOICES[key] else default
+            if key == "reader_presets":
+                out = {}
+                if isinstance(value, dict):
+                    for name, preset in list(value.items())[:20]:
+                        if isinstance(name, str) and isinstance(preset, dict):
+                            out[name[:30]] = {k: ConfigManager._coerce(k, v) for k, v in preset.items()
+                                              if k in DEFAULT_SETTINGS and k not in ("reader_presets", "shortcuts")}
+                return out
             if key == "shortcuts":
                 merged = dict(DEFAULT_SHORTCUTS)
                 if isinstance(value, dict):

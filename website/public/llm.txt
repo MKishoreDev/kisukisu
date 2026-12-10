@@ -1,0 +1,32 @@
+# Kisukisu (கிசுகிசு) — Your little secret.
+
+> A private, local-first teleprompter & presenter companion for online talks, workshops, and meetings. Read your script beside your webcam while your audience sees only your slides.
+
+- Website: https://kisukisu.pages.dev/
+- Web Teleprompter App (no install): https://kisukisu.pages.dev/app/
+- Source Code (MIT): https://github.com/MKishoreDev/kisukisu
+- Full Documentation for LLMs: https://kisukisu.pages.dev/llms-full.txt
+
+## Story & Meaning
+Kisukisu (கிசுகிசு) is the Tamil word for a whisper or a hushed, private conversation between friends. Paired with the slogan **"Your little secret."**, it was built during live 90-minute Google Meet workshops by Kishore M so speakers never have to juggle windows, look down at a phone, or risk exposing private notes during screen sharing.
+
+## Key Features
+- **Words-Per-Minute Smooth Auto-Scroll**: Pixel-by-pixel scroll calibrated in WPM (80–260 WPM, default 140) regardless of font size or window width.
+- **Screen-Sharing Safety**:
+  - Windows 10 (2004+) & 11: Uses `WDA_EXCLUDEFROMCAPTURE` so the reader window stays hidden even when sharing your entire screen.
+  - macOS & Linux: Shares cleanly alongside single-window / browser-tab / dual-monitor sharing with an interactive in-app Meeting Guide (Meet, Zoom, Teams, WhatsApp, Webex, OBS Studio, Discord, Google Slides, PowerPoint, Keynote).
+- **Privacy Curtain (`H`)**: Instantly obscures every word on screen until toggled again.
+- **Clicker & Shortcut Control**: Presentation remotes (`PageUp` / `PageDown`) jump sections; every shortcut is rebindable; `?` shows the cheat-sheet.
+- **Compact Under-Webcam Strip (`M`) & Countdown (`3·2·1`)**: Slim strip mode right under the camera plus an optional countdown before scrolling starts.
+- **6 Built-in Themes + Custom Theme Builder**: Midnight, OLED Black, Paper White, Warm Cream, Lavender, Terminal — plus custom background/text/accent color creation and JSON import/export.
+- **100% Local-First**: Zero accounts, zero telemetry, zero cloud tracking. Data stays in `~/.kisukisu/` (or browser `localStorage` for `/app/`).
+- **Full Unicode**: Tamil (`கிசுகிசு`), Hindi, Telugu, emoji, and English.
+
+## Direct Downloads (v1.1.0)
+- Download Page: https://kisukisu.pages.dev/#download
+- Windows Installer (.exe, per-user): https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Windows-x64-Setup.exe
+- Windows Portable (.zip): https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Windows-x64-Portable.zip
+- macOS Apple Silicon (.dmg): https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-macOS-arm64.dmg
+- macOS Intel (.dmg): https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-macOS-x86_64.dmg
+- Linux (.AppImage): https://github.com/MKishoreDev/kisukisu/releases/latest/download/Kisukisu-Linux-x86_64.AppImage
+- Python CLI: `pip install kisukisu && python -m kisukisu`

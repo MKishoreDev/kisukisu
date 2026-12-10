@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+  body { @apply font-body text-ink antialiased bg-paper; font-size: 16px; }
+  @media (min-width: 768px) { body { font-size: 17px; } }
+  :focus-visible { outline: 3px solid #8055E8; outline-offset: 3px; border-radius: 8px; }
+  h1, h2, h3 { @apply font-display; text-wrap: balance; }
+}
+
+@layer components {
+  .btn { @apply inline-flex h-11 md:h-12 items-center justify-center gap-2 rounded-xl px-4 md:px-5 text-[15px] md:text-base font-bold tracking-tight transition-all duration-200 active:scale-[0.97]; }
+  .btn-primary { @apply bg-ink text-white hover:-translate-y-0.5 hover:bg-violet-deep hover:shadow-lift; }
+  .btn-violet { @apply bg-violet text-white hover:-translate-y-0.5 hover:bg-violet-hi hover:shadow-lift; }
+  .btn-text { @apply text-ink hover:translate-x-0.5 hover:text-violet; }
+  .btn-ghost { @apply border border-ink/15 bg-white/70 backdrop-blur-sm text-ink hover:-translate-y-0.5 hover:border-violet hover:bg-white hover:shadow-card; }
+  .tag { @apply inline-flex items-center gap-2 rounded-lg border border-ink/10 bg-white/65 backdrop-blur-sm px-3 py-1 text-xs md:text-sm font-bold tracking-tight transition-all duration-200 hover:border-violet/35 hover:bg-white; }
+  .section-title { @apply text-center text-[32px] leading-[1.08] font-extrabold tracking-tighter md:text-[52px] md:leading-[56px] bg-gradient-to-b from-ink to-violet-deep bg-clip-text text-transparent; }
+  .section-des { @apply mt-3 md:mt-5 text-center text-base leading-7 tracking-tight text-mist md:text-xl md:leading-8; }
+  .section-heading { @apply mx-auto max-w-[640px]; }
+  .card { @apply rounded-2xl md:rounded-3xl border border-white bg-white p-5 md:p-8 shadow-card transition-all duration-300; }
+  .card-hover { @apply hover:-translate-y-1 hover:border-violet/25 hover:shadow-lift; }
+  .kbd { @apply inline-grid h-10 min-w-[44px] md:h-11 md:min-w-[48px] place-items-center rounded-[10px] border border-ink/15 border-b-4 bg-white px-2.5 md:px-3 text-sm md:text-base font-bold text-ink transition-all duration-150; }
+}

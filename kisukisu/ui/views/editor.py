@@ -13,7 +13,7 @@ from ..components import (
 )
 from ..themes import mix
 from ...core.config import config
-from ...core.document_parser import DocumentParser, estimate_minutes, format_minutes, word_count
+from ...core.document_parser import DocumentParser, estimate_minutes, approx_minutes, word_count
 
 _INLINE = re.compile(r"\[[^\]\n]{1,80}\]")
 
@@ -225,8 +225,8 @@ class EditorView(BaseView):
         text = self._content()
         words = word_count(text)
         secs = len(DocumentParser.parse_markdown_or_txt(text, "x")) if text.strip() else 0
-        mins = format_minutes(estimate_minutes(words, config.get("reading_wpm", 150)))
-        self.lbl_stats.configure(text=f"{words:,} words   ·   ~{mins} to read   ·   {secs} section{'s' if secs != 1 else ''}")
+        mins = approx_minutes(estimate_minutes(words, config.get("reading_wpm", 150)))
+        self.lbl_stats.configure(text=f"{words:,} words   ·   {mins} to read   ·   {secs} section{'s' if secs != 1 else ''}")
 
     def _highlight(self):
         self._hl_job = None

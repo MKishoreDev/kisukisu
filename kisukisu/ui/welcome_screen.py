@@ -9,7 +9,7 @@ import sys
 import tkinter as tk
 import customtkinter as ctk
 from ..ui.themes import Theme
-from ..ui.components import make_pill_button
+from ..ui.components import make_pill_button, ui_font
 from .components import apply_window_icon
 
 
@@ -53,7 +53,7 @@ class WelcomeScreen(ctk.CTkToplevel):
 
         ctk.CTkLabel(
             self, text="kisukisu.",
-            font=ctk.CTkFont(family="Segoe UI", size=28, weight="bold"),
+            font=ui_font(28, "bold"),
             text_color=self.theme.text_main,
         ).pack()
 

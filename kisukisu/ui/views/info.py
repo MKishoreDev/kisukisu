@@ -13,6 +13,8 @@ from ..components import ui_font, make_pill_button, make_card, make_section, bin
 from ... import __version__
 from ...core.config import config
 from ...utils.resource_path import resource_path
+from ...core.meeting import APP_GUIDES, privacy_status
+from ...core.shortcuts import pretty
 from ..library_view import GITHUB_URL, ISSUES_URL
 
 
@@ -25,24 +27,74 @@ def _para(parent, theme, text, size=12, color=None, pady=(0, 6)):
 
 
 class GuideView(ScrollPage):
+    """Meeting guide: what protects the reader on this computer + exact steps per app."""
+
     def __init__(self, parent, app):
         super().__init__(parent, app)
         th = self.theme
-        self.page_title("Screen-share guide", "An honest guide to keeping your notes private on a call.")
-        items = [
-            ("1 · Share one window, not the whole screen (works everywhere)",
-             "In Meet, Zoom or Teams choose “Window” (or “Chrome tab”) and pick your slides. Anything else on your desktop — including Kisukisu — isn't shared. This is the most reliable method on every operating system."),
-            ("2 · Use a second monitor (best for privacy)",
-             "Put your slides on Display 2 and share only that display. Keep Kisukisu on your laptop screen. In Settings → Window you can choose which display the reader opens on."),
-            ("3 · Windows capture exclusion (Windows 10 2004+ / 11)",
-             "Kisukisu asks Windows to leave the reader out of screen capture, so it stays hidden even if you share the whole desktop. It is on by default and can be switched off in Settings → Window. It is not available on macOS or Linux, and some capture tools may behave differently — do a quick test share with a friend before an important talk."),
-            ("Always test first",
-             "Start a test meeting by yourself, share your screen, and look at the shared preview before you present for real."),
-        ]
-        for t, b in items:
-            card, body = make_section(self.content, th, t)
-            card.pack(fill="x", pady=6)
-            _para(body, th, b)
+        self.page_title("Meeting guide",
+                        "Your audience should only ever see your slides. Here is how, app by app.")
+        self._status_card()
+        self._app = getattr(app, "_guide_app", None) or next(iter(APP_GUIDES))
+        seg = C.make_segmented(self.content, th, list(APP_GUIDES), self._pick, self._app)
+        seg.pack(anchor="w", pady=(14, 8))
+        self.steps_box = ctk.CTkFrame(self.content, fg_color="transparent")
+        self.steps_box.pack(fill="x")
+        self._render_steps()
+
+        card, body = make_section(self.content, th, "Before every important talk")
+        card.pack(fill="x", pady=(14, 6))
+        for line in ("Start a meeting with only yourself, share, and look at the preview.",
+                     f"Know your privacy curtain key: {pretty(config.get('shortcuts', {}).get('privacy_curtain', 'h'))} hides the text instantly.",
+                     "Set a talk length in the reader settings (gear icon) to see if you are on pace.",
+                     "Compact mode (M) puts a slim strip right under your webcam, so you keep eye contact."):
+            _para(body, th, "•  " + line)
+
+    def _status_card(self):
+        th = self.theme
+        head, detail, level = privacy_status(bool(config.get("screen_share_invisibility", True)))
+        color = {"ok": th.success, "warn": th.warning}.get(level, th.accent_light)
+        card = make_card(self.content, th, corner_radius=14)
+        card.configure(border_color=color)
+        card.pack(fill="x")
+        inner = ctk.CTkFrame(card, fg_color="transparent")
+        inner.pack(fill="x", padx=18, pady=14)
+        row = ctk.CTkFrame(inner, fg_color="transparent")
+        row.pack(fill="x")
+        ctk.CTkLabel(row, text="●", font=ui_font(14), text_color=color).pack(side="left", padx=(0, 8))
+        ctk.CTkLabel(row, text=head, font=ui_font(15, "bold"), text_color=th.text_main, anchor="w").pack(side="left")
+        if level == "warn":
+            make_pill_button(row, "Turn on", self._enable_capture, th, primary=True, width=90, height=32).pack(side="right")
+        _para(inner, th, detail, pady=(6, 0))
+
+    def _enable_capture(self):
+        config.set("screen_share_invisibility", True)
+        self.app.refresh_reader("capture")
+        self.app.toast("Reader hidden from screen sharing", "success")
+        self.app.switch_view("guide")
+
+    def _pick(self, name):
+        self._app = name
+        self.app._guide_app = name
+        self._render_steps()
+
+    def _render_steps(self):
+        th = self.theme
+        for w in self.steps_box.winfo_children():
+            w.destroy()
+        card = make_card(self.steps_box, th, corner_radius=14)
+        card.pack(fill="x")
+        body = ctk.CTkFrame(card, fg_color="transparent")
+        body.pack(fill="x", padx=18, pady=14)
+        for i, step in enumerate(APP_GUIDES[self._app], 1):
+            row = ctk.CTkFrame(body, fg_color="transparent")
+            row.pack(fill="x", pady=4)
+            row.grid_columnconfigure(1, weight=1)
+            ctk.CTkLabel(row, text=str(i), width=26, height=26, corner_radius=13, fg_color=th.selected_bg,
+                         text_color=th.accent_light, font=ui_font(12, "bold")).grid(row=0, column=0, sticky="nw", padx=(0, 12))
+            lbl = ctk.CTkLabel(row, text=step, font=ui_font(13), text_color=th.text_main, justify="left", anchor="w")
+            lbl.grid(row=0, column=1, sticky="ew")
+            bind_wrap(lbl, row, margin=46)
 
 
 class AboutView(ScrollPage):
@@ -69,16 +121,17 @@ class AboutView(ScrollPage):
                      text_color=th.text_muted, anchor="w").pack(anchor="w", pady=(2, 12))
         row = ctk.CTkFrame(self.content, fg_color="transparent")
         row.pack(anchor="w", pady=(0, 10))
-        make_pill_button(row, "GitHub  ↗", lambda: webbrowser.open(GITHUB_URL), th, primary=True, width=104, height=36).pack(side="left", padx=(0, 6))
+        make_pill_button(row, "Website  ↗", lambda: webbrowser.open("https://kisukisu.pages.dev"), th, primary=True, width=104, height=36).pack(side="left", padx=(0, 6))
+        make_pill_button(row, "GitHub  ↗", lambda: webbrowser.open(GITHUB_URL), th, width=104, height=36).pack(side="left", padx=3)
         make_pill_button(row, "Report an issue  ↗", lambda: webbrowser.open(ISSUES_URL), th, width=140, height=36).pack(side="left", padx=3)
 
         self._card("What does Kisukisu mean?",
-                   "Kisukisu (கிசுகிசு) is the Tamil word for a whisper — a hushed, quiet conversation. That is the idea: a little whisper that stays with you while you speak. It doesn't take the spotlight or interrupt your presentation; it simply helps you remember what comes next.")
-        self._card("Why it exists",
-                   "It started with a simple problem: when presenting, running a workshop or speaking in an online meeting, I wanted my script and notes within reach without constantly switching windows. Existing tools felt too complicated or too limited, so I built one myself.\n\nNo mandatory accounts. No subscriptions just to read your own notes. Built out of a personal need. Shared for everyone.")
+                   "Kisukisu (கிசுகிசு) is the Tamil word for a whisper — a hushed, private conversation between friends. Paired with its slogan, “Your little secret.”, it stays quietly beside you while you speak without stealing the spotlight.")
+        self._card("The story behind it",
+                   "It started during live 90-minute student workshops on Google Meet: juggling slides, live code demos, and notes on a phone while worrying about leaking private scripts on screen share. What began as a tiny Python stealth script grew into a calm, local-first presenter companion.\n\nNo accounts. No subscriptions just to read your own words. Built out of real workshop necessity by Kishore M and shared openly under the MIT licence.")
         self._card("Our principles",
-                   "•  Built for a real problem — solve an everyday frustration.\n•  Simplicity over complexity — it should make presenting easier, not become another thing to manage.\n•  Privacy by default — your scripts stay on your device.\n•  Open source for everyone — transparent, customisable and open to contributions.")
-        self._card("Credits", "Built with Python, CustomTkinter, Pillow and pystray. Thank you to everyone who tests, reports bugs and contributes.")
+                   "•  Built for a real problem — solve an everyday speaking frustration.\n•  Simplicity over complexity — make presenting calmer, not another dashboard to manage.\n•  Privacy by default — your scripts never leave your device.\n•  Open source for everyone — transparent, customisable and free forever.")
+        self._card("Credits", "Created by Kishore M (MKishoreDev) with Python, CustomTkinter, Pillow and pystray.")
 
     def _card(self, title, text):
         card, body = make_section(self.content, self.theme, title)

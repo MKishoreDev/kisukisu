@@ -27,3 +27,8 @@ Thumbs.db
 data/local/
 *.log
 .kisukisu_local/
+
+# packaging
+!packaging/kisukisu.spec
+packaging/build/
+*.AppImage

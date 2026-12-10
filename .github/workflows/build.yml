@@ -1,101 +1,250 @@
 name: CI, Build & Release
 
+# Tests on every push / PR. Installers for Windows, macOS and Linux on every push to main
+# (downloadable from the run's "Artifacts"). A GitHub Release is published only when you
+# push a version tag:   git tag v1.1.0 && git push origin v1.1.0
+
 on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test-windows:
-    name: Tests (Windows, Python ${{ matrix.python-version }})
-    runs-on: windows-latest
+  # ───────────────────────────── tests ─────────────────────────────
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        include:
+          - { os: windows-latest, python: "3.11" }
+          - { os: windows-latest, python: "3.13" }
+          - { os: macos-latest,   python: "3.12" }
+          - { os: ubuntu-latest,  python: "3.12" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
+        with: { python-version: "${{ matrix.python }}", cache: pip }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
       - run: python -m pip install --upgrade pip && pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -p "test_*.py" -v
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a python -m unittest discover -s tests -p "test_*.py" -v
+      - if: runner.os != 'Linux'
+        run: python -m unittest discover -s tests -p "test_*.py" -v
 
-  test-linux:
-    name: Tests (Linux + xvfb)
+  # ──────────────────────────── Windows ────────────────────────────
+  windows:
+    name: Build Windows (installer + portable)
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    env:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Install dependencies (PyInstaller bootloader compiled from source)
+        # A freshly compiled bootloader does not share the byte signature of the stock
+        # PyInstaller bootloader that malware also uses, which avoids most antivirus false positives.
+        env: { PYINSTALLER_COMPILE_BOOTLOADER: "1" }
+        run: |
+          python -m pip install --upgrade pip wheel
+          pip install -r requirements.txt
+          pip install --no-binary pyinstaller "pyinstaller>=6.10"
+      - id: ver
+        shell: bash
+        run: echo "version=$(python -c 'import kisukisu;print(kisukisu.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Build app folder
+        run: |
+          python packaging/make_version_info.py
+          python -m PyInstaller packaging/kisukisu.spec --noconfirm --clean
+      - name: Smoke test (app starts and exits cleanly)
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\Kisukisu\Kisukisu.exe -ArgumentList '--version' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Kisukisu.exe exited with $($p.ExitCode)" }
+
+      # ── optional: free code signing for open source via SignPath Foundation ──
+      # Set secret SIGNPATH_API_TOKEN and variables SIGNPATH_ORGANIZATION_ID / SIGNPATH_PROJECT_SLUG.
+      - id: unsigned_app
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: actions/upload-artifact@v4
+        with: { name: unsigned-app, path: dist/Kisukisu }
+      - if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: app-folder
+          github-artifact-id: ${{ steps.unsigned_app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/Kisukisu
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+            $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          iscc /DAppVersion=${{ steps.ver.outputs.version }} packaging\windows\kisukisu.iss
+      - id: unsigned_setup
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: actions/upload-artifact@v4
+        with: { name: unsigned-setup, path: "dist/*-Setup.exe" }
+      - if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned_setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist
+
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\Kisukisu -DestinationPath "dist\Kisukisu-Windows-x64-Portable.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kisukisu-Windows
+          path: |
+            dist/*-Setup.exe
+            dist/*-Portable.zip
+
+  # ───────────────────────────── macOS ─────────────────────────────
+  macos:
+    name: Build macOS (${{ matrix.arch }})
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest,     arch: arm64 }     # Apple Silicon (M1–M4)
+          - { runner: macos-15-intel,   arch: x86_64 }    # Intel Macs
+    env:
+      KISU_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Import Developer ID certificate (only if configured)
+        if: env.KISU_CODESIGN_IDENTITY != ''
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          echo "$CERT_P12" | base64 --decode > cert.p12
+          security create-keychain -p ci build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security import cert.p12 -k build.keychain -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain
+          rm cert.p12
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.10"
+      - id: ver
+        run: echo "version=$(python -c 'import kisukisu;print(kisukisu.__version__)')" >> "$GITHUB_OUTPUT"
+      - name: Build Kisukisu.app
+        run: python -m PyInstaller packaging/kisukisu.spec --noconfirm --clean
+      - name: Smoke test
+        run: dist/Kisukisu.app/Contents/MacOS/Kisukisu --version
+      - name: Sign, (notarise) and package .dmg
+        run: bash packaging/macos/build_dmg.sh "${{ steps.ver.outputs.version }}" "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with: { name: "Kisukisu-macOS-${{ matrix.arch }}", path: "dist/*.dmg" }
+
+  # ───────────────────────────── Linux ─────────────────────────────
+  linux:
+    name: Build Linux (AppImage)
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04          # older glibc = the AppImage runs on more distributions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk tk-dev xvfb libfuse2 file
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.10"
+      - id: ver
+        run: echo "version=$(python -c 'import kisukisu;print(kisukisu.__version__)')" >> "$GITHUB_OUTPUT"
+      - run: python -m PyInstaller packaging/kisukisu.spec --noconfirm --clean
+      - name: Smoke test
+        run: xvfb-run -a dist/Kisukisu/Kisukisu --version
+      - run: bash packaging/linux/build_appimage.sh "${{ steps.ver.outputs.version }}"
+      - name: Portable tarball
+        run: tar -C dist -czf "dist/Kisukisu-Linux-x86_64.tar.gz" Kisukisu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kisukisu-Linux
+          path: |
+            dist/*.AppImage
+            dist/*.tar.gz
+
+  # ──────────────────────────── PyPI files ─────────────────────────
+  python-package:
+    name: Build sdist & wheel
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
-      - run: python -m pip install --upgrade pip && pip install -r requirements.txt
-      - run: xvfb-run -a python -m unittest discover -s tests -p "test_*.py" -v
+        with: { python-version: "3.12" }
+      - run: pip install build && python -m build
+      - uses: actions/upload-artifact@v4
+        with: { name: Kisukisu-Python, path: "dist/*" }
 
-  test-macos:
-    name: Tests (macOS, Python 3.12)
-    runs-on: macos-latest
+  # ──────────────────────────── release ────────────────────────────
+  release:
+    name: Publish GitHub Release
+    needs: [windows, macos, linux, python-package]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install --upgrade pip && pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -p "test_*.py" -v
-
-  build-and-release:
-    name: Build Standalone Executable & Package Release
-    needs: [test-windows, test-linux, test-macos]
-    runs-on: windows-latest
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install --upgrade pip && pip install -r requirements.txt pyinstaller build
-      - name: Build Windows Executable (.exe)
-        shell: bash
+      - uses: actions/download-artifact@v4
+        with: { path: out, pattern: "Kisukisu-*", merge-multiple: true }
+      - name: Checksums
+        run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Release notes
         run: |
-          python -m PyInstaller --noconsole --onefile --name Kisukisu --clean \
-            --icon assets/logo.ico \
-            --add-data "assets;assets" \
-            --collect-all customtkinter \
-            run_kisukisu.py
-      - name: Build PyPI Distribution (sdist & wheel)
-        shell: bash
-        run: |
-          python -m build
-      - name: Archive Windows Binary
-        shell: pwsh
-        run: |
-          Compress-Archive -Path dist/Kisukisu.exe -DestinationPath dist/Kisukisu-Windows-x64.zip -Force
-      - uses: actions/upload-artifact@v4
+          python - <<'EOF'
+          import re
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"\n## \[.*?(?=\n## \[|\Z)", text, re.S)
+          notes = (m.group(0).strip() if m else "") + "\n\n" + open("packaging/RELEASE_NOTES_FOOTER.md", encoding="utf-8").read()
+          open("notes.md", "w", encoding="utf-8").write(notes)
+          EOF
+      - uses: softprops/action-gh-release@v2
         with:
-          name: Kisukisu-Windows-x64
-          path: dist/Kisukisu.exe
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Kisukisu-PyPI-Packages
-          path: dist/*.whl
-      - name: Automatic GitHub Release
-        uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-        with:
-          tag_name: v1.0.0
-          name: "Kisukisu v1.0.0 — Privacy-First Desktop Presenter Companion"
-          body_path: CHANGELOG.md
-          draft: false
-          prerelease: false
-          files: |
-            dist/Kisukisu.exe
-            dist/Kisukisu-Windows-x64.zip
-            dist/*.whl
-            dist/*.tar.gz
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: "Kisukisu ${{ github.ref_name }}"
+          body_path: notes.md
+          files: out/*

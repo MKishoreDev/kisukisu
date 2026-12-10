@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kisukisu
+GenericName=Presenter companion
+Comment=Read your script, hit your cues and present with confidence
+Exec=Kisukisu %f
+Icon=kisukisu
+Terminal=false
+Categories=Office;Presentation;
+Keywords=teleprompter;presenter;script;notes;
+StartupWMClass=Kisukisu
